@@ -1,8 +1,13 @@
 package com.example.rtconnect.ui.screens.intro
 
 import android.content.Context
+import android.graphics.Matrix
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
+import android.net.Uri
+import android.view.Surface
+import android.view.TextureView
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -23,16 +28,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.example.rtconnect.R
 import com.example.rtconnect.ui.theme.*
 import kotlinx.coroutines.delay
@@ -57,121 +60,132 @@ fun SplashScreen(
     onNavigateNext: (targetRoute: String) -> Unit
 ) {
     val context = LocalContext.current
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 0.95f,
-        targetValue = 1.05f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "scale"
-    )
+    val splashBgColor = Color(0xFF0A2A37)
+    var isVideoReady by remember { mutableStateOf(false) }
+    var hasNavigated by remember { mutableStateOf(false) }
+    val mediaPlayerRef = remember { mutableStateOf<MediaPlayer?>(null) }
 
-    var startAnimation by remember { mutableStateOf(false) }
-    val alphaAnim by animateFloatAsState(
-        targetValue = if (startAnimation) 1f else 0f,
-        animationSpec = tween(durationMillis = 1000),
-        label = "alpha"
-    )
-
-    LaunchedEffect(Unit) {
-        startAnimation = true
-        delay(2200) // Tampilan splash sekitar 2.2 detik
-        val hasAccepted = PreferenceHelper.isTosAccepted(context)
-        if (hasAccepted) {
-            onNavigateNext("login")
-        } else {
-            onNavigateNext("terms_of_service")
+    val navigateNext = remember(context) {
+        {
+            if (!hasNavigated) {
+                hasNavigated = true
+                val hasAccepted = PreferenceHelper.isTosAccepted(context)
+                onNavigateNext(if (hasAccepted) "login" else "terms_of_service")
+            }
         }
     }
+
+    // Safety fallback so splash never hangs if video playback fails on any device
+    LaunchedEffect(Unit) {
+        delay(5000)
+        navigateNext()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching {
+                mediaPlayerRef.value?.stop()
+                mediaPlayerRef.value?.release()
+            }
+            mediaPlayerRef.value = null
+        }
+    }
+
+    val coverAlpha by animateFloatAsState(
+        targetValue = if (isVideoReady) 0f else 1f,
+        animationSpec = tween(durationMillis = 150),
+        label = "splash_cover_alpha"
+    )
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        RTNavy,
-                        Color(0xFF0F2B3E),
-                        RTTeal
-                    )
-                )
-            ),
+            .background(splashBgColor),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier
-                .padding(32.dp)
-                .alpha(alphaAnim)
-        ) {
-            // Visual Logo Tema Rumah / Smart Community
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                TextureView(ctx).apply {
+                    isOpaque = false
+                    surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                        override fun onSurfaceTextureAvailable(
+                            surfaceTexture: SurfaceTexture,
+                            width: Int,
+                            height: Int
+                        ) {
+                            val surface = Surface(surfaceTexture)
+                            val videoUri = Uri.parse("android.resource://${ctx.packageName}/${R.raw.splash_animation}")
+                            val player = MediaPlayer()
+                            mediaPlayerRef.value = player
+                            try {
+                                player.setDataSource(ctx, videoUri)
+                                player.setSurface(surface)
+                                player.isLooping = false
+                                player.setOnPreparedListener { mp ->
+                                    val videoW = mp.videoWidth.toFloat()
+                                    val videoH = mp.videoHeight.toFloat()
+                                    if (videoW > 0f && videoH > 0f && width > 0 && height > 0) {
+                                        val viewW = width.toFloat()
+                                        val viewH = height.toFloat()
+                                        val scale = minOf(viewW / videoW, viewH / videoH)
+                                        val scaledW = videoW * scale
+                                        val scaledH = videoH * scale
+                                        val matrix = Matrix().apply {
+                                            setScale(scaledW / viewW, scaledH / viewH, viewW / 2f, viewH / 2f)
+                                        }
+                                        setTransform(matrix)
+                                    }
+                                    mp.start()
+                                }
+                                player.setOnInfoListener { _, what, _ ->
+                                    if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                                        isVideoReady = true
+                                    }
+                                    false
+                                }
+                                player.setOnCompletionListener {
+                                    navigateNext()
+                                }
+                                player.setOnErrorListener { _, _, _ ->
+                                    navigateNext()
+                                    true
+                                }
+                                player.prepareAsync()
+                            } catch (_: Exception) {
+                                navigateNext()
+                            }
+                        }
+
+                        override fun onSurfaceTextureSizeChanged(
+                            surface: SurfaceTexture,
+                            width: Int,
+                            height: Int
+                        ) = Unit
+
+                        override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+                            runCatching {
+                                mediaPlayerRef.value?.release()
+                            }
+                            mediaPlayerRef.value = null
+                            return true
+                        }
+
+                        override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+                    }
+                }
+            }
+        )
+
+        // Solid background cover until first video frame renders to prevent black flash
+        if (coverAlpha > 0f) {
             Box(
                 modifier = Modifier
-                    .size(130.dp)
-                    .scale(pulseScale)
-                    .clip(RoundedCornerShape(32.dp))
-                    .background(Color.White)
-                    .border(2.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(32.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.logo_rtconnect),
-                    contentDescription = "Logo RTConnect",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(8.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            Text(
-                text = "RT CONNECT",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    letterSpacing = 3.sp,
-                    fontSize = 28.sp
-                )
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = "Sistem Lingkungan & Warga Terpadu",
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    color = RTMint.copy(alpha = 0.9f),
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 13.sp,
-                    letterSpacing = 0.5.sp
-                )
-            )
-
-            Spacer(modifier = Modifier.height(36.dp))
-
-            // Indikator loading halus
-            CircularProgressIndicator(
-                color = RTMint,
-                strokeWidth = 2.5.dp,
-                modifier = Modifier.size(24.dp)
+                    .fillMaxSize()
+                    .alpha(coverAlpha)
+                    .background(splashBgColor)
             )
         }
-
-        // Tagline / Version di bawah
-        Text(
-            text = "Digitalisasi Rukun Tetangga • Versi 1.0",
-            style = MaterialTheme.typography.labelSmall.copy(
-                color = Color.White.copy(alpha = 0.5f),
-                fontSize = 11.sp
-            ),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 32.dp)
-        )
     }
 }
 
