@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rtconnect.R
@@ -229,29 +230,42 @@ fun LoginScreen(
                             identifier = it
                             errorMessage = null
                         },
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 14.sp,
+                            color = RTText
+                        ),
                         placeholder = {
                             Text(
-                                "Masukkan nomor ponsel atau email",
+                                text = "Masukkan nomor ponsel atau email",
                                 color = RTMuted.copy(alpha = 0.7f),
-                                fontSize = 13.sp
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Outlined.Person,
                                 contentDescription = null,
-                                tint = RTNavy
+                                tint = RTNavy,
+                                modifier = Modifier.size(20.dp)
                             )
                         },
                         trailingIcon = {
                             if (identifier.isNotEmpty()) {
                                 IconButton(onClick = { identifier = "" }) {
-                                    Icon(imageVector = Icons.Outlined.Clear, contentDescription = "Clear", tint = RTMuted)
+                                    Icon(
+                                        imageVector = Icons.Outlined.Clear,
+                                        contentDescription = "Clear",
+                                        tint = RTMuted,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
                             }
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = RTTeal,
                             unfocusedBorderColor = RTBorder,
@@ -279,10 +293,28 @@ fun LoginScreen(
                             password = it
                             errorMessage = null
                         },
-                        placeholder = { Text("Masukkan kata sandi", color = RTMuted.copy(alpha = 0.7f), fontSize = 13.sp) },
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 14.sp,
+                            color = RTText
+                        ),
+                        placeholder = {
+                            Text(
+                                text = "Masukkan kata sandi",
+                                color = RTMuted.copy(alpha = 0.7f),
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         singleLine = true,
                         leadingIcon = {
-                            Icon(imageVector = Icons.Outlined.Lock, contentDescription = null, tint = RTNavy)
+                            Icon(
+                                imageVector = Icons.Outlined.Lock,
+                                contentDescription = null,
+                                tint = RTNavy,
+                                modifier = Modifier.size(20.dp)
+                            )
                         },
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -291,11 +323,12 @@ fun LoginScreen(
                                 Icon(
                                     imageVector = if (passwordVisible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
                                     contentDescription = if (passwordVisible) "Sembunyikan" else "Tampilkan",
-                                    tint = RTMuted
+                                    tint = RTMuted,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = RTTeal,
                             unfocusedBorderColor = RTBorder,
@@ -306,13 +339,32 @@ fun LoginScreen(
                     )
 
                     if (errorMessage != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = errorMessage ?: "",
-                            color = RTRed,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(RTDanger)
+                                .border(1.dp, RTRed.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = RTRed,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = errorMessage ?: "",
+                                    color = RTRed,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    lineHeight = 17.sp
+                                )
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -327,11 +379,13 @@ fun LoginScreen(
                             text = "Bantuan Masuk",
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = RTMuted,
-                                fontSize = 12.sp
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
                             ),
                             modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable { showBantuanDialog = true }
-                                .padding(vertical = 4.dp)
+                                .padding(horizontal = 4.dp, vertical = 8.dp)
                         )
 
                         Text(
@@ -339,15 +393,16 @@ fun LoginScreen(
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = RTTeal,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp
+                                fontSize = 13.sp
                             ),
                             modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable {
                                     errorMessage = null
                                     successNotification = null
                                     showGantiPasswordDialog = true
                                 }
-                                .padding(vertical = 4.dp)
+                                .padding(horizontal = 4.dp, vertical = 8.dp)
                         )
                     }
 
@@ -378,11 +433,12 @@ fun LoginScreen(
                     // Tombol Masuk Utama
                     Button(
                         onClick = { executeLogin() },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = RTTeal),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(50.dp)
+                            .heightIn(min = 52.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

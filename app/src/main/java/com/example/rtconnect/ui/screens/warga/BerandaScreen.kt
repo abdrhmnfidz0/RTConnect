@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rtconnect.data.model.StatusIuran
@@ -137,7 +138,7 @@ fun BerandaScreen(
                     .clip(RoundedCornerShape(16.dp))
                     .border(1.dp, RTBorder, RoundedCornerShape(16.dp)),
                 colors = CardDefaults.cardColors(containerColor = RTWhite),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(
@@ -262,9 +263,13 @@ fun BerandaScreen(
                     text = "Lihat semua",
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = RTTeal,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp
                     ),
-                    modifier = Modifier.clickable { onNavigateToPengumuman() }
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onNavigateToPengumuman() }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             }
 
@@ -279,7 +284,7 @@ fun BerandaScreen(
                     items(pengumumanList) { item ->
                         Card(
                             modifier = Modifier
-                                .width(310.dp)
+                                .width(292.dp)
                                 .clip(RoundedCornerShape(16.dp))
                                 .border(
                                     width = 1.dp,
@@ -290,7 +295,7 @@ fun BerandaScreen(
                             colors = CardDefaults.cardColors(
                                 containerColor = if (item.penting) Color(0xFFFFF8F8) else RTWhite
                             ),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Column(
                                 modifier = Modifier
@@ -451,10 +456,11 @@ fun QuickActionCard(
     Card(
         modifier = modifier
             .height(84.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .border(1.dp, RTBorder, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, RTBorder, RoundedCornerShape(16.dp))
             .clickable { onClick() },
-        colors = CardDefaults.cardColors(containerColor = RTWhite)
+        colors = CardDefaults.cardColors(containerColor = RTWhite),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
             modifier = Modifier
@@ -464,8 +470,8 @@ fun QuickActionCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(RTMint),
                 contentAlignment = Alignment.Center
             ) {
@@ -484,9 +490,11 @@ fun QuickActionCard(
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontWeight = FontWeight.SemiBold,
                     color = RTText,
-                    fontSize = 13.sp
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
                 ),
-                maxLines = 2
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

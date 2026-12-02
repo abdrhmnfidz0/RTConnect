@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,82 +41,97 @@ fun RTTopAppBar(
 ) {
     Surface(
         color = RTWhite,
-        shadowElevation = 1.dp
+        shadowElevation = 0.dp
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .height(64.dp)
-                .padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (showBackButton) {
-                    IconButton(
-                        onClick = onBackClick,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(1.dp, RTBorder, RoundedCornerShape(10.dp))
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Kembali",
-                            tint = RTNavy
-                        )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .heightIn(min = 64.dp)
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    if (showBackButton) {
+                        IconButton(
+                            onClick = onBackClick,
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(RTCanvas)
+                                .border(1.dp, RTBorder, RoundedCornerShape(12.dp))
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Kembali",
+                                tint = RTNavy,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
                     }
-                    Spacer(modifier = Modifier.width(12.dp))
-                }
 
-                Column {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = RTNavy,
-                            fontSize = if (subtitle != null) 18.sp else 20.sp,
-                            letterSpacing = 0.5.sp
-                        )
-                    )
-                    if (subtitle != null) {
+                    Column(modifier = Modifier.weight(1f, fill = false)) {
                         Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = RTMuted,
-                                fontSize = 12.sp
+                            text = title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = RTNavy,
+                                fontSize = if (subtitle != null) 18.sp else 20.sp,
+                                letterSpacing = 0.3.sp
                             )
                         )
+                        if (subtitle != null) {
+                            Text(
+                                text = subtitle,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = RTMuted,
+                                    fontSize = 12.sp
+                                )
+                            )
+                        }
+                    }
+                }
+
+                if (showNotification) {
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(RTCanvas)
+                            .border(1.dp, RTBorder, RoundedCornerShape(12.dp))
+                            .clickable { onNotificationClick() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Notifications,
+                            contentDescription = "Notifikasi",
+                            tint = RTNavy,
+                            modifier = Modifier.size(21.dp)
+                        )
+                        // Notification dot
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(8.dp)
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(RTTeal)
+                        )
                     }
                 }
             }
-
-            if (showNotification) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .border(1.dp, RTBorder, RoundedCornerShape(12.dp))
-                        .clickable { onNotificationClick() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Notifications,
-                        contentDescription = "Notifikasi",
-                        tint = RTNavy
-                    )
-                    // Notification dot
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp)
-                            .size(8.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(RTTeal)
-                    )
-                }
-            }
+            HorizontalDivider(thickness = 1.dp, color = RTBorder.copy(alpha = 0.7f))
         }
     }
 }
@@ -134,45 +150,50 @@ fun RTBottomBar(
 
     Surface(
         color = RTWhite,
-        shadowElevation = 8.dp
+        shadowElevation = 2.dp
     ) {
-        NavigationBar(
-            containerColor = RTWhite,
-            tonalElevation = 0.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .height(72.dp)
-        ) {
-            items.forEach { item ->
-                val selected = currentRoute == item.route
-                NavigationBarItem(
-                    selected = selected,
-                    onClick = { onNavigate(item.route) },
-                    icon = {
-                        Icon(
-                            imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                            contentDescription = item.title,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = item.title,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 11.sp
+        Column(modifier = Modifier.fillMaxWidth()) {
+            HorizontalDivider(thickness = 1.dp, color = RTBorder.copy(alpha = 0.7f))
+            NavigationBar(
+                containerColor = RTWhite,
+                tonalElevation = 0.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .heightIn(min = 68.dp)
+            ) {
+                items.forEach { item ->
+                    val selected = currentRoute == item.route
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = { onNavigate(item.route) },
+                        icon = {
+                            Icon(
+                                imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                contentDescription = item.title,
+                                modifier = Modifier.size(23.dp)
                             )
+                        },
+                        label = {
+                            Text(
+                                text = item.title,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 11.sp
+                                )
+                            )
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = RTTeal,
+                            selectedTextColor = RTTeal,
+                            unselectedIconColor = RTMuted,
+                            unselectedTextColor = RTMuted,
+                            indicatorColor = RTMint
                         )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = RTTeal,
-                        selectedTextColor = RTTeal,
-                        unselectedIconColor = RTMuted,
-                        unselectedTextColor = RTMuted,
-                        indicatorColor = RTMint
                     )
-                )
+                }
             }
         }
     }
@@ -199,8 +220,12 @@ fun RTButton(
         enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp),
-        shape = RoundedCornerShape(12.dp),
+            .heightIn(min = 50.dp),
+        shape = RoundedCornerShape(14.dp),
+        elevation = ButtonDefaults.buttonElevation(
+            defaultElevation = 0.dp,
+            pressedElevation = 0.dp
+        ),
         colors = ButtonDefaults.buttonColors(
             containerColor = if (isPrimary) RTTeal else RTWhite,
             contentColor = if (isPrimary) RTWhite else RTNavy,
@@ -216,6 +241,8 @@ fun RTButton(
         Text(
             text = text,
             color = if (isPrimary) RTWhite else RTNavy,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelLarge.copy(
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp
@@ -248,9 +275,9 @@ fun RTStatusBadge(
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(bgColor)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -260,8 +287,8 @@ fun RTStatusBadge(
             style = MaterialTheme.typography.labelSmall.copy(
                 color = textColor,
                 fontWeight = FontWeight.Bold,
-                fontSize = 10.sp,
-                letterSpacing = 0.5.sp
+                fontSize = 11.sp,
+                letterSpacing = 0.4.sp
             )
         )
     }

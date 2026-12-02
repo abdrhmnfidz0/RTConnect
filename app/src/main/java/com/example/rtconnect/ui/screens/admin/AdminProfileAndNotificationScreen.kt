@@ -59,10 +59,10 @@ fun AdminProfileScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .border(1.dp, RTBorder, RoundedCornerShape(18.dp)),
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(1.dp, RTBorder, RoundedCornerShape(16.dp)),
                 colors = CardDefaults.cardColors(containerColor = RTWhite),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -133,31 +133,48 @@ fun AdminProfileScreen(
                 colors = CardDefaults.cardColors(containerColor = RTWhite)
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Keamanan Akun",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = RTNavy, fontSize = 15.sp)
+                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
                             .clickable { showChangePasswordDialog = true }
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(imageVector = Icons.Outlined.Lock, contentDescription = null, tint = RTNavy)
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(RTMint),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(imageVector = Icons.Outlined.Lock, contentDescription = null, tint = RTTeal, modifier = Modifier.size(18.dp))
+                        }
                         Spacer(modifier = Modifier.width(12.dp))
-                        Text(text = "Ganti Kata Sandi Akun", style = MaterialTheme.typography.labelLarge.copy(color = RTText, fontWeight = FontWeight.SemiBold))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = "Ganti Kata Sandi Akun", style = MaterialTheme.typography.labelLarge.copy(color = RTText, fontWeight = FontWeight.Bold))
+                            Text(text = "Perbarui kata sandi untuk keamanan akses panel pengurus", style = MaterialTheme.typography.bodySmall.copy(color = RTMuted, fontSize = 11.sp))
+                        }
+                        Icon(imageVector = Icons.Outlined.ChevronRight, contentDescription = null, tint = RTMuted, modifier = Modifier.size(20.dp))
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             // Logout Button
             OutlinedButton(
                 onClick = onLogout,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(12.dp),
+                    .heightIn(min = 50.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = RTRed),
-                border = androidx.compose.foundation.BorderStroke(1.dp, RTRed)
+                border = androidx.compose.foundation.BorderStroke(1.dp, RTRed.copy(alpha = 0.7f))
             ) {
                 Icon(imageVector = Icons.Outlined.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))

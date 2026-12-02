@@ -86,11 +86,12 @@ fun PembayaranSampahScreen(
                     Text(text = "REKAP IURAN BULAN INI", style = MaterialTheme.typography.labelSmall.copy(color = RTMint, fontWeight = FontWeight.Bold, letterSpacing = 1.sp))
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(text = "Terkumpul (Lunas)", style = MaterialTheme.typography.bodySmall.copy(color = RTMint, fontSize = 11.sp))
                             Text(text = "Rp${String.format("%,d", totalLunas).replace(',', '.')}", style = MaterialTheme.typography.titleMedium.copy(color = RTWhite, fontWeight = FontWeight.Bold))
                         }
-                        Column {
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(text = "Belum Terbayar", style = MaterialTheme.typography.bodySmall.copy(color = RTMint, fontSize = 11.sp))
                             Text(text = "Rp${String.format("%,d", totalBelumLunas).replace(',', '.')}", style = MaterialTheme.typography.titleMedium.copy(color = RTWarning, fontWeight = FontWeight.Bold))
                         }

@@ -19,10 +19,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rtconnect.data.repository.AppRepository
 import com.example.rtconnect.data.repository.MockData
+import com.example.rtconnect.ui.components.EmptyStateView
 import com.example.rtconnect.ui.components.RTButton
 import com.example.rtconnect.ui.components.RTTopAppBar
 import com.example.rtconnect.ui.theme.*
@@ -61,10 +63,11 @@ fun PengumumanScreen(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .border(1.dp, RTBorder, RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(16.dp))
+                        .border(1.dp, RTBorder, RoundedCornerShape(16.dp))
                         .clickable { onDetailClick(item.id) },
-                    colors = CardDefaults.cardColors(containerColor = RTWhite)
+                    colors = CardDefaults.cardColors(containerColor = RTWhite),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
@@ -74,23 +77,27 @@ fun PengumumanScreen(
                         ) {
                             Text(
                                 text = item.judul,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = FontWeight.Bold,
                                     color = RTText,
-                                    fontSize = 16.sp
+                                    fontSize = 15.sp,
+                                    lineHeight = 20.sp
                                 ),
                                 modifier = Modifier.weight(1f)
                             )
                             if (item.penting) {
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
+                                        .clip(RoundedCornerShape(8.dp))
                                         .background(RTDanger)
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
                                 ) {
                                     Text(
                                         text = "PENTING",
-                                        style = MaterialTheme.typography.labelSmall.copy(color = RTRed, fontWeight = FontWeight.Bold, fontSize = 9.sp)
+                                        style = MaterialTheme.typography.labelSmall.copy(color = RTRed, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                                     )
                                 }
                             }
@@ -100,8 +107,9 @@ fun PengumumanScreen(
 
                         Text(
                             text = item.isi,
-                            style = MaterialTheme.typography.bodyMedium.copy(color = RTMuted, fontSize = 13.sp),
-                            maxLines = 2
+                            style = MaterialTheme.typography.bodyMedium.copy(color = RTMuted, fontSize = 13.sp, lineHeight = 19.sp),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -113,12 +121,22 @@ fun PengumumanScreen(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(imageVector = Icons.Outlined.CalendarMonth, contentDescription = null, tint = RTTeal, modifier = Modifier.size(14.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(text = "${item.tanggal} • ${item.waktu}", style = MaterialTheme.typography.bodySmall.copy(color = RTMuted, fontSize = 12.sp))
                             }
-                            Icon(imageVector = Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = RTMuted, modifier = Modifier.size(16.dp))
+                            Icon(imageVector = Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = RTTeal, modifier = Modifier.size(16.dp))
                         }
                     }
+                }
+            }
+
+            if (list.isEmpty()) {
+                item {
+                    EmptyStateView(
+                        title = "Belum Ada Pengumuman",
+                        message = "Informasi dan kegiatan terbaru dari pengurus RT 06 akan tampil di sini.",
+                        icon = Icons.Outlined.Announcement
+                    )
                 }
             }
 
@@ -510,10 +528,10 @@ fun ProfilKeluargaScreen(
                 onClick = onLogout,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(12.dp),
+                    .heightIn(min = 50.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = RTRed),
-                border = androidx.compose.foundation.BorderStroke(1.dp, RTRed)
+                border = androidx.compose.foundation.BorderStroke(1.dp, RTRed.copy(alpha = 0.7f))
             ) {
                 Icon(imageVector = Icons.Outlined.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
@@ -539,9 +557,20 @@ fun ProfileItemRow(label: String, value: String) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = label, style = MaterialTheme.typography.bodyMedium.copy(color = RTMuted, fontSize = 13.sp))
-        Text(text = value, style = MaterialTheme.typography.labelLarge.copy(color = RTText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium.copy(color = RTMuted, fontSize = 13.sp),
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = value,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelLarge.copy(color = RTText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        )
     }
 }

@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rtconnect.navigation.Screen
@@ -47,47 +48,51 @@ fun AdminBottomBar(
 
     Surface(
         color = RTWhite,
-        shadowElevation = 8.dp
+        shadowElevation = 2.dp
     ) {
-        NavigationBar(
-            containerColor = RTWhite,
-            tonalElevation = 0.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .height(68.dp)
-        ) {
-            items.forEach { item ->
-                val selected = currentRoute == item.route
-                NavigationBarItem(
-                    selected = selected,
-                    onClick = { onNavigate(item.route) },
-                    icon = {
-                        Icon(
-                            imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                            contentDescription = item.title,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = item.title,
-                            maxLines = 1,
-                            softWrap = false,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 11.sp
+        Column(modifier = Modifier.fillMaxWidth()) {
+            HorizontalDivider(thickness = 1.dp, color = RTBorder.copy(alpha = 0.7f))
+            NavigationBar(
+                containerColor = RTWhite,
+                tonalElevation = 0.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .heightIn(min = 68.dp)
+            ) {
+                items.forEach { item ->
+                    val selected = currentRoute == item.route
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = { onNavigate(item.route) },
+                        icon = {
+                            Icon(
+                                imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                contentDescription = item.title,
+                                modifier = Modifier.size(22.dp)
                             )
+                        },
+                        label = {
+                            Text(
+                                text = item.title,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 11.sp
+                                )
+                            )
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = RTNavy,
+                            selectedTextColor = RTNavy,
+                            unselectedIconColor = RTMuted,
+                            unselectedTextColor = RTMuted,
+                            indicatorColor = RTMint
                         )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = RTNavy,
-                        selectedTextColor = RTNavy,
-                        unselectedIconColor = RTMuted,
-                        unselectedTextColor = RTMuted,
-                        indicatorColor = RTMint
                     )
-                )
+                }
             }
         }
     }
@@ -108,89 +113,108 @@ fun AdminTopAppBar(
 
     Surface(
         color = RTWhite,
-        shadowElevation = 1.dp
+        shadowElevation = 0.dp
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .height(64.dp)
-                .padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (showBack) {
-                    IconButton(
-                        onClick = onBackClick,
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(1.dp, RTBorder, RoundedCornerShape(10.dp))
-                    ) {
-                        Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Kembali", tint = RTNavy)
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                } else {
-                    IconButton(
-                        onClick = { drawerAction?.invoke() },
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(1.dp, RTBorder, RoundedCornerShape(10.dp))
-                            .background(RTWhite)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Menu,
-                            contentDescription = "Buka Menu Sidebar",
-                            tint = RTNavy,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                }
-
-                Column {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = RTNavy,
-                            fontSize = 18.sp,
-                            letterSpacing = 0.5.sp
-                        )
-                    )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.labelSmall.copy(color = RTMuted, fontSize = 11.sp)
-                    )
-                }
-            }
-
-            Box(
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .border(1.dp, RTBorder, RoundedCornerShape(12.dp))
-                    .clickable { onNotificationClick() },
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .heightIn(min = 64.dp)
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Notifications,
-                    contentDescription = "Notifikasi",
-                    tint = RTNavy
-                )
-                if (unreadNotifCount > 0) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(6.dp)
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(RTRed)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    if (showBack) {
+                        IconButton(
+                            onClick = onBackClick,
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(RTCanvas)
+                                .border(1.dp, RTBorder, RoundedCornerShape(12.dp))
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ArrowBack,
+                                contentDescription = "Kembali",
+                                tint = RTNavy,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                    } else {
+                        IconButton(
+                            onClick = { drawerAction?.invoke() },
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(RTCanvas)
+                                .border(1.dp, RTBorder, RoundedCornerShape(12.dp))
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Menu,
+                                contentDescription = "Buka Menu Sidebar",
+                                tint = RTNavy,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                    }
+
+                    Column(modifier = Modifier.weight(1f, fill = false)) {
+                        Text(
+                            text = title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = RTNavy,
+                                fontSize = 18.sp,
+                                letterSpacing = 0.3.sp
+                            )
+                        )
+                        Text(
+                            text = subtitle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelSmall.copy(color = RTMuted, fontSize = 11.sp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(RTCanvas)
+                        .border(1.dp, RTBorder, RoundedCornerShape(12.dp))
+                        .clickable { onNotificationClick() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Notifications,
+                        contentDescription = "Notifikasi",
+                        tint = RTNavy,
+                        modifier = Modifier.size(21.dp)
                     )
+                    if (unreadNotifCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(7.dp)
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(RTRed)
+                        )
+                    }
                 }
             }
+            HorizontalDivider(thickness = 1.dp, color = RTBorder.copy(alpha = 0.7f))
         }
     }
 }
@@ -203,9 +227,9 @@ fun AdminNavigationDrawerContent(
     onLogout: () -> Unit
 ) {
     ModalDrawerSheet(
-        modifier = Modifier.width(320.dp),
+        modifier = Modifier.widthIn(max = 310.dp),
         drawerContainerColor = RTWhite,
-        drawerTonalElevation = 2.dp
+        drawerTonalElevation = 0.dp
     ) {
         Column(
             modifier = Modifier
@@ -443,6 +467,9 @@ private fun DrawerItem(
             ) {
                 Text(
                     text = label,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         color = textColor ?: if (selected) RTNavy else RTText,
@@ -450,14 +477,17 @@ private fun DrawerItem(
                     )
                 )
                 if (badge != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
                             .background(badgeColor)
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = badge,
+                            maxLines = 1,
+                            softWrap = false,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = badgeTextColor,
                                 fontWeight = FontWeight.Bold,
@@ -503,64 +533,115 @@ fun StatCard(
 ) {
     Card(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .border(1.dp, RTBorder, RoundedCornerShape(14.dp))
+            .height(128.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, RTBorder, RoundedCornerShape(16.dp))
             .clickable { onClick() },
         colors = CardDefaults.cardColors(containerColor = RTWhite),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp)
+        ) {
+            // Area Atas: Judul dan Badge (tinggi slot seragam agar garis awal selalu sejajar)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(24.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = title,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f),
                     maxLines = 1,
-                    style = MaterialTheme.typography.bodySmall.copy(color = RTMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = RTMuted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        lineHeight = 16.sp
+                    )
                 )
                 if (badgeText != null) {
                     Spacer(modifier = Modifier.width(6.dp))
                     Box(
                         modifier = Modifier
+                            .height(22.dp)
                             .clip(RoundedCornerShape(6.dp))
                             .background(badgeColor)
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .padding(horizontal = 7.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = badgeText,
                             maxLines = 1,
                             softWrap = false,
-                            style = MaterialTheme.typography.labelSmall.copy(color = badgeTextColor, fontWeight = FontWeight.Bold, fontSize = 9.sp)
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = badgeTextColor,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
+                                lineHeight = 12.sp
+                            )
                         )
                     }
                 } else if (icon != null) {
-                    Icon(imageVector = icon, contentDescription = null, tint = RTNavy, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = RTNavy,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Area Tengah: Angka / Nilai Utama (posisi vertikal & ukuran seragam)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(28.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Text(
+                    text = value,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = RTNavy,
+                        fontSize = 21.sp,
+                        lineHeight = 26.sp
+                    )
+                )
             }
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = RTNavy,
-                    fontSize = 22.sp
+            // Area Bawah: Deskripsi / Informasi Pendukung (maks 2 baris, top-aligned)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(30.dp),
+                contentAlignment = Alignment.TopStart
+            ) {
+                Text(
+                    text = subtitle,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = RTMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Normal,
+                        lineHeight = 15.sp
+                    )
                 )
-            )
-
-            Spacer(modifier = Modifier.height(2.dp))
-
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    color = RTMuted,
-                    fontSize = 11.sp
-                )
-            )
+            }
         }
     }
 }
@@ -679,19 +760,20 @@ fun EmptyStateView(
     ) {
         Box(
             modifier = Modifier
-                .size(64.dp)
+                .size(68.dp)
                 .clip(CircleShape)
-                .background(RTCanvas)
-                .border(1.dp, RTBorder, CircleShape),
+                .background(RTMint.copy(alpha = 0.6f))
+                .border(1.dp, RTTeal.copy(alpha = 0.2f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(imageVector = icon, contentDescription = null, tint = RTMuted, modifier = Modifier.size(32.dp))
+            Icon(imageVector = icon, contentDescription = null, tint = RTTeal, modifier = Modifier.size(32.dp))
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
             text = title,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             style = MaterialTheme.typography.labelLarge.copy(color = RTText, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         )
 
@@ -699,15 +781,17 @@ fun EmptyStateView(
 
         Text(
             text = message,
-            style = MaterialTheme.typography.bodyMedium.copy(color = RTMuted, fontSize = 13.sp),
+            style = MaterialTheme.typography.bodyMedium.copy(color = RTMuted, fontSize = 13.sp, lineHeight = 19.sp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
 
         if (actionText != null) {
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(18.dp))
             Button(
                 onClick = onActionClick,
-                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.heightIn(min = 46.dp),
+                shape = RoundedCornerShape(12.dp),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = RTTeal, contentColor = RTWhite)
             ) {
                 Text(text = actionText, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = RTWhite)
@@ -730,19 +814,20 @@ fun ConfirmationDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(text = title, fontWeight = FontWeight.Bold, color = RTNavy)
+            Text(text = title, fontWeight = FontWeight.Bold, color = RTNavy, fontSize = 18.sp)
         },
         text = {
-            Text(text = message, style = MaterialTheme.typography.bodyMedium.copy(color = RTText))
+            Text(text = message, style = MaterialTheme.typography.bodyMedium.copy(color = RTText, lineHeight = 20.sp))
         },
         confirmButton = {
             Button(
                 onClick = onConfirm,
+                modifier = Modifier.heightIn(min = 46.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isDestructive) RTRed else RTNavy,
+                    containerColor = if (isDestructive) RTRed else RTTeal,
                     contentColor = RTWhite
                 ),
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(12.dp)
             ) {
                 Text(text = confirmText, fontWeight = FontWeight.Bold, color = RTWhite)
             }
@@ -750,12 +835,14 @@ fun ConfirmationDialog(
         dismissButton = {
             OutlinedButton(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(8.dp)
+                modifier = Modifier.heightIn(min = 46.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, RTBorder),
+                shape = RoundedCornerShape(12.dp)
             ) {
-                Text(text = dismissText, color = RTMuted)
+                Text(text = dismissText, color = RTMuted, fontWeight = FontWeight.Medium)
             }
         },
         containerColor = RTWhite,
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(20.dp)
     )
 }

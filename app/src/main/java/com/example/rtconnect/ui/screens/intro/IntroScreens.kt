@@ -10,6 +10,7 @@ import android.view.TextureView
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -200,69 +201,75 @@ fun TermsOfServiceScreen(
         containerColor = RTCanvas,
         bottomBar = {
             Surface(
-                shadowElevation = 8.dp,
+                shadowElevation = 2.dp,
                 color = RTWhite,
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 16.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(thickness = 1.dp, color = RTBorder.copy(alpha = 0.7f))
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
+                            .padding(horizontal = 20.dp, vertical = 16.dp)
                     ) {
-                        Checkbox(
-                            checked = isChecked,
-                            onCheckedChange = { isChecked = it },
-                            colors = CheckboxDefaults.colors(
-                                checkedColor = RTTeal,
-                                checkmarkColor = RTWhite
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { isChecked = !isChecked }
+                                .padding(vertical = 4.dp, horizontal = 2.dp)
+                        ) {
+                            Checkbox(
+                                checked = isChecked,
+                                onCheckedChange = { isChecked = it },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = RTTeal,
+                                    checkmarkColor = RTWhite
+                                )
                             )
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Saya telah membaca dan menyetujui Ketentuan Layanan & Kebijakan Privasi RTConnect.",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = RTText,
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Saya telah membaca dan menyetujui Ketentuan Layanan & Kebijakan Privasi RTConnect.",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = RTText,
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp
+                                )
                             )
-                        )
-                    }
+                        }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
-                    Button(
-                        onClick = {
-                            if (isChecked) {
-                                PreferenceHelper.setTosAccepted(context, true)
-                                onAccepted()
-                            }
-                        },
-                        enabled = isChecked,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = RTTeal,
-                            disabledContainerColor = Color(0xFFCBD5E1)
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                    ) {
-                        Text(
-                            text = "Setuju & Mulai Aplikasi",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = RTWhite,
-                                fontSize = 14.sp
+                        Button(
+                            onClick = {
+                                if (isChecked) {
+                                    PreferenceHelper.setTosAccepted(context, true)
+                                    onAccepted()
+                                }
+                            },
+                            enabled = isChecked,
+                            shape = RoundedCornerShape(14.dp),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = RTTeal,
+                                disabledContainerColor = Color(0xFFCBD5E1)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                        ) {
+                            Text(
+                                text = "Setuju & Mulai Aplikasi",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = RTWhite,
+                                    fontSize = 14.sp
+                                )
                             )
-                        )
+                        }
                     }
                 }
             }
@@ -272,8 +279,9 @@ fun TermsOfServiceScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp)
+                .padding(20.dp)
         ) {
             // Header
             Row(
@@ -385,44 +393,54 @@ private fun TosSection(
     title: String,
     content: String
 ) {
-    Column(modifier = Modifier.padding(bottom = 18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(22.dp)
-                    .clip(CircleShape)
-                    .background(RTNavy),
-                contentAlignment = Alignment.Center
-            ) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .border(1.dp, RTBorder, RoundedCornerShape(14.dp)),
+        colors = CardDefaults.cardColors(containerColor = RTWhite),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(RTNavy),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = number,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
+                        )
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = number,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = Color.White,
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
+                        color = RTNavy,
+                        fontSize = 14.sp
                     )
                 )
             }
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = RTNavy,
-                    fontSize = 14.sp
-                )
+                text = content,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = RTText,
+                    fontSize = 13.sp,
+                    lineHeight = 20.sp
+                ),
+                modifier = Modifier.padding(start = 34.dp)
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = content,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                color = RTText,
-                fontSize = 13.sp,
-                lineHeight = 19.sp
-            ),
-            modifier = Modifier.padding(start = 32.dp)
-        )
     }
 }
 

@@ -29,6 +29,7 @@ import com.example.rtconnect.data.model.StatusIuran
 import com.example.rtconnect.data.model.TagihanIuran
 import com.example.rtconnect.data.repository.AppRepository
 import com.example.rtconnect.data.repository.MockData
+import com.example.rtconnect.ui.components.EmptyStateView
 import com.example.rtconnect.ui.components.RTButton
 import com.example.rtconnect.ui.components.RTStatusBadge
 import com.example.rtconnect.ui.components.RTTopAppBar
@@ -748,8 +749,9 @@ fun PembayaranBerhasilScreen(
 
             Button(
                 onClick = { showKuitansi = true },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                shape = RoundedCornerShape(14.dp),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = RTTeal, contentColor = RTWhite)
             ) {
                 Icon(imageVector = Icons.Default.ReceiptLong, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -761,8 +763,9 @@ fun PembayaranBerhasilScreen(
 
             OutlinedButton(
                 onClick = onDoneClick,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(12.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, RTBorder)
             ) {
                 Text(text = "Kembali ke Beranda", color = RTText, fontWeight = FontWeight.SemiBold)
             }
@@ -819,10 +822,11 @@ fun RiwayatIuranScreen(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .border(1.dp, RTBorder, RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(16.dp))
+                        .border(1.dp, RTBorder, RoundedCornerShape(16.dp))
                         .clickable { selectedKuitansi = item },
-                    colors = CardDefaults.cardColors(containerColor = RTWhite)
+                    colors = CardDefaults.cardColors(containerColor = RTWhite),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
@@ -881,6 +885,16 @@ fun RiwayatIuranScreen(
                             }
                         }
                     }
+                }
+            }
+
+            if (riwayat.isEmpty()) {
+                item {
+                    EmptyStateView(
+                        title = "Belum Ada Riwayat Pembayaran",
+                        message = "Transaksi iuran yang sudah lunas akan muncul di sini beserta kuitansi digitalnya.",
+                        icon = Icons.Outlined.ReceiptLong
+                    )
                 }
             }
 

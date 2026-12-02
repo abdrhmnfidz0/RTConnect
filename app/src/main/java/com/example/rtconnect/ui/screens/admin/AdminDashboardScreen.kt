@@ -99,8 +99,9 @@ fun AdminDashboardScreen(
                 onClick = onNavigateToWarga,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(46.dp),
-                shape = RoundedCornerShape(12.dp),
+                    .heightIn(min = 50.dp),
+                shape = RoundedCornerShape(14.dp),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = RTTeal)
             ) {
                 Icon(

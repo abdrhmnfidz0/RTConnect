@@ -117,7 +117,7 @@ fun DataWargaScreen(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = RTWhite,
                         unfocusedContainerColor = RTWhite,
@@ -133,37 +133,41 @@ fun DataWargaScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 4.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .clickable {
                         registeringAccountWarga = null
                         showRegisterAccountDialog = true
                     },
-                colors = CardDefaults.cardColors(containerColor = RTMint.copy(alpha = 0.5f)),
-                border = androidx.compose.foundation.BorderStroke(1.dp, RTMint)
+                colors = CardDefaults.cardColors(containerColor = RTMint.copy(alpha = 0.55f)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, RTTeal.copy(alpha = 0.25f))
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
                                 .background(RTTeal),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(imageVector = Icons.Default.PersonAdd, contentDescription = null, tint = RTWhite, modifier = Modifier.size(16.dp))
+                            Icon(imageVector = Icons.Default.PersonAdd, contentDescription = null, tint = RTWhite, modifier = Modifier.size(18.dp))
                         }
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(text = "Daftarkan Akun Login Warga", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, color = RTNavy))
                             Text(text = "Buat akun login baru agar warga dapat masuk aplikasi", style = MaterialTheme.typography.bodySmall.copy(color = RTMuted, fontSize = 11.sp))
                         }
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
                     Icon(imageVector = Icons.Default.ChevronRight, contentDescription = null, tint = RTTeal, modifier = Modifier.size(20.dp))
                 }
             }

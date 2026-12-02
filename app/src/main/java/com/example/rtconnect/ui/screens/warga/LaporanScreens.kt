@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -37,6 +38,7 @@ import com.example.rtconnect.data.model.KategoriLaporan
 import com.example.rtconnect.data.model.Laporan
 import com.example.rtconnect.data.repository.AppRepository
 import com.example.rtconnect.data.repository.MockData
+import com.example.rtconnect.ui.components.EmptyStateView
 import com.example.rtconnect.ui.components.RTButton
 import com.example.rtconnect.ui.components.RTStatusBadge
 import com.example.rtconnect.ui.components.RTTopAppBar
@@ -529,12 +531,14 @@ fun StatusLaporanScreen(
                     // Tombol Kotak "+ Buat Laporan"
                     Surface(
                         color = RTTeal,
-                        shape = RoundedCornerShape(10.dp),
-                        shadowElevation = 2.dp,
-                        modifier = Modifier.clickable { onLaporBaruClick() }
+                        shape = RoundedCornerShape(12.dp),
+                        shadowElevation = 0.dp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onLaporBaruClick() }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
@@ -543,7 +547,7 @@ fun StatusLaporanScreen(
                                 tint = RTWhite,
                                 modifier = Modifier.size(16.dp)
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "Buat Laporan",
                                 style = MaterialTheme.typography.labelMedium.copy(
@@ -561,10 +565,11 @@ fun StatusLaporanScreen(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .border(1.dp, RTBorder, RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(16.dp))
+                        .border(1.dp, RTBorder, RoundedCornerShape(16.dp))
                         .clickable { onDetailClick(item.id) },
-                    colors = CardDefaults.cardColors(containerColor = RTWhite)
+                    colors = CardDefaults.cardColors(containerColor = RTWhite),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
@@ -574,6 +579,8 @@ fun StatusLaporanScreen(
                         ) {
                             Text(
                                 text = item.judul,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = FontWeight.Bold,
                                     color = RTText,
@@ -589,8 +596,9 @@ fun StatusLaporanScreen(
 
                         Text(
                             text = item.deskripsi,
-                            style = MaterialTheme.typography.bodyMedium.copy(color = RTMuted, fontSize = 13.sp),
-                            maxLines = 2
+                            style = MaterialTheme.typography.bodyMedium.copy(color = RTMuted, fontSize = 13.sp, lineHeight = 19.sp),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -600,14 +608,35 @@ fun StatusLaporanScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Icon(imageVector = Icons.Outlined.LocationOn, contentDescription = null, tint = RTMuted, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text(text = item.lokasi, style = MaterialTheme.typography.bodySmall.copy(color = RTMuted, fontSize = 12.sp))
+                                Text(
+                                    text = item.lokasi,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodySmall.copy(color = RTMuted, fontSize = 12.sp)
+                                )
                             }
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(text = item.tanggal, style = MaterialTheme.typography.bodySmall.copy(color = RTMuted, fontSize = 12.sp))
                         }
                     }
+                }
+            }
+
+            if (laporanList.isEmpty()) {
+                item {
+                    EmptyStateView(
+                        title = "Belum Ada Laporan",
+                        message = "Jika ada masalah lingkungan atau fasilitas RT, Anda dapat langsung membuat laporan di sini.",
+                        icon = Icons.Outlined.Campaign,
+                        actionText = "Buat Laporan Baru",
+                        onActionClick = onLaporBaruClick
+                    )
                 }
             }
 
