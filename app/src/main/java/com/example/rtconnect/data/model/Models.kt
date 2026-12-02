@@ -171,7 +171,22 @@ data class PenerimaBansos(
     val catatan: String = ""
 )
 
-// Notifikasi
+// Tingkat Prioritas Important Activity Alert
+enum class AlertPriority(val label: String) {
+    HIGH("Penting"),
+    MEDIUM("Perhatian"),
+    LOW("Informasi")
+}
+
+// Kategori Aktivitas Penting
+enum class ActivityCategory(val label: String) {
+    WARGA("Data Warga"),
+    IURAN("Iuran"),
+    LAPORAN("Laporan"),
+    ADMINISTRASI("Administrasi")
+}
+
+// Notifikasi / Activity Alert
 data class AppNotification(
     val id: String = UUID.randomUUID().toString(),
     val title: String,
@@ -179,17 +194,31 @@ data class AppNotification(
     val timestamp: String,
     val type: NotificationType,
     val isRead: Boolean = false,
-    val forAdmin: Boolean = false
+    val forAdmin: Boolean = false,
+    val category: ActivityCategory = ActivityCategory.ADMINISTRASI,
+    val priority: AlertPriority = AlertPriority.LOW,
+    val actorName: String? = null,
+    val dateIso: String = "",
+    val activityLogId: String? = null
 )
 
 enum class NotificationType {
-    TAGIHAN, LAPORAN, PENGUMUMAN, PEMBAYARAN, BANSOS
+    TAGIHAN, LAPORAN, PENGUMUMAN, PEMBAYARAN, BANSOS, WARGA, ADMINISTRASI
 }
 
-// Audit Aktivitas Admin
+// Audit Aktivitas Admin (Permanen)
 data class ActivityLog(
     val id: String = UUID.randomUUID().toString(),
     val action: String,
     val description: String,
-    val timeAgo: String
+    val timeAgo: String,
+    val actorId: String = "",
+    val actorName: String = "Administrator",
+    val category: ActivityCategory = ActivityCategory.ADMINISTRASI,
+    val targetId: String = "",
+    val beforeData: String? = null,
+    val afterData: String? = null,
+    val priority: AlertPriority = AlertPriority.LOW,
+    val createdAt: String = "",
+    val dateIso: String = ""
 )

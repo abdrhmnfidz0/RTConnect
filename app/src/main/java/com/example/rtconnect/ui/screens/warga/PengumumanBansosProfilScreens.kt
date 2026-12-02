@@ -323,11 +323,9 @@ fun BantuanSosialScreen(
 fun NotifikasiScreen(
     onBackClick: () -> Unit
 ) {
-    val notifs = listOf(
-        Pair("Tagihan Iuran Baru", "Iuran sampah bulan November 2026 telah terbit. Silakan bayar sebelum 15 Nov."),
-        Pair("Kerja Bakti Minggu Ini", "Jangan lupa besok Minggu pkl 07.00 WIB kerja bakti di Pos RT 06."),
-        Pair("Laporan Diproses", "Laporan lampu jalan mati di Blok B sedang ditangani petugas.")
-    )
+    val notifications by AppRepository.notifications.collectAsState()
+    // Warga hanya melihat notifikasi untuk warga (bukan alert internal admin)
+    val notifs = notifications.filter { !it.forAdmin }
 
     Scaffold(
         topBar = {
@@ -349,13 +347,15 @@ fun NotifikasiScreen(
         ) {
             item { Spacer(modifier = Modifier.height(8.dp)) }
 
-            items(notifs) { notif ->
+            items(notifs, key = { it.id }) { notif ->
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .border(1.dp, RTBorder, RoundedCornerShape(12.dp)),
-                    colors = CardDefaults.cardColors(containerColor = RTWhite)
+                        .clip(RoundedCornerShape(14.dp))
+                        .border(1.dp, if (!notif.isRead) RTTeal else RTBorder, RoundedCornerShape(14.dp))
+                        .clickable { AppRepository.markNotificationAsRead(notif.id) },
+                    colors = CardDefaults.cardColors(containerColor = RTWhite),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Row(
                         modifier = Modifier
@@ -374,11 +374,21 @@ fun NotifikasiScreen(
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(text = notif.first, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, color = RTText, fontSize = 14.sp))
+                            Text(text = notif.title, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, color = RTText, fontSize = 14.sp))
                             Spacer(modifier = Modifier.height(2.dp))
-                            Text(text = notif.second, style = MaterialTheme.typography.bodySmall.copy(color = RTMuted, fontSize = 12.sp))
+                            Text(text = notif.message, style = MaterialTheme.typography.bodySmall.copy(color = RTMuted, fontSize = 12.sp))
                         }
                     }
+                }
+            }
+
+            if (notifs.isEmpty()) {
+                item {
+                    EmptyStateView(
+                        title = "Belum Ada Notifikasi",
+                        message = "Pemberitahuan tagihan dan laporan Anda akan tampil di sini.",
+                        icon = Icons.Outlined.NotificationsNone
+                    )
                 }
             }
 

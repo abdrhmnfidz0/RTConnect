@@ -3,6 +3,7 @@ package com.example.rtconnect.data.repository
 import android.util.Log
 import com.example.rtconnect.data.model.*
 import com.example.rtconnect.data.network.*
+import com.example.rtconnect.util.PeriodFilterHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -408,7 +409,15 @@ object AppRepository {
 
     fun addWarga(warga: Warga) {
         _wargaList.value = listOf(warga) + _wargaList.value
-        addActivityLog("Tambah Warga", "Menambahkan data keluarga baru: ${warga.namaKepalaKeluarga} (${warga.blokRumah})")
+        recordImportantActivity(
+            action = "Penambahan Data Warga",
+            description = "Menambahkan data keluarga baru: ${warga.namaKepalaKeluarga} (${warga.blokRumah})",
+            category = ActivityCategory.WARGA,
+            priority = AlertPriority.LOW,
+            targetTable = "families",
+            targetId = warga.id,
+            afterData = "${warga.namaKepalaKeluarga} • ${warga.blokRumah}"
+        )
 
         repositoryScope.launch {
             try {
@@ -436,8 +445,21 @@ object AppRepository {
     }
 
     fun updateWarga(updated: Warga) {
+        val previous = _wargaList.value.find { it.id == updated.id } ?: return
         _wargaList.value = _wargaList.value.map { if (it.id == updated.id) updated else it }
-        addActivityLog("Update Warga", "Memperbarui data keluarga: ${updated.namaKepalaKeluarga}")
+        val isIdentityOrAddressChanged =
+            previous.namaKepalaKeluarga != updated.namaKepalaKeluarga ||
+            previous.blokRumah != updated.blokRumah
+        recordImportantActivity(
+            action = if (isIdentityOrAddressChanged) "Perubahan Kepala Keluarga / Alamat" else "Perubahan Informasi Warga",
+            description = "Memperbarui data keluarga: ${updated.namaKepalaKeluarga} (${updated.blokRumah})",
+            category = ActivityCategory.WARGA,
+            priority = if (isIdentityOrAddressChanged) AlertPriority.MEDIUM else AlertPriority.LOW,
+            targetTable = "families",
+            targetId = updated.id,
+            beforeData = "${previous.namaKepalaKeluarga} • ${previous.blokRumah} (${previous.jumlahAnggota} jiwa)",
+            afterData = "${updated.namaKepalaKeluarga} • ${updated.blokRumah} (${updated.jumlahAnggota} jiwa)"
+        )
 
         repositoryScope.launch {
             try {
@@ -459,11 +481,17 @@ object AppRepository {
     }
 
     fun deleteWarga(wargaId: String) {
-        val target = _wargaList.value.find { it.id == wargaId }
+        val target = _wargaList.value.find { it.id == wargaId } ?: return
         _wargaList.value = _wargaList.value.filterNot { it.id == wargaId }
-        if (target != null) {
-            addActivityLog("Hapus Warga", "Menghapus data keluarga: ${target.namaKepalaKeluarga}")
-        }
+        recordImportantActivity(
+            action = "Penghapusan Data Warga",
+            description = "Menghapus data keluarga: ${target.namaKepalaKeluarga} (${target.blokRumah})",
+            category = ActivityCategory.WARGA,
+            priority = AlertPriority.HIGH,
+            targetTable = "families",
+            targetId = target.id,
+            beforeData = "${target.namaKepalaKeluarga} • KK ${target.noKk} • ${target.blokRumah}"
+        )
 
         repositoryScope.launch {
             try {
@@ -534,8 +562,19 @@ object AppRepository {
     }
 
     fun updateKategori(kategori: KategoriIuran) {
+        val previous = _kategoriList.value.find { it.id == kategori.id } ?: return
         _kategoriList.value = _kategoriList.value.map { if (it.id == kategori.id) kategori else it }
-        addActivityLog("Update Kategori", "Memperbarui tarif iuran kategori ${kategori.nama}: Rp${kategori.nominal}")
+        val isNominalChanged = previous.nominal != kategori.nominal
+        recordImportantActivity(
+            action = if (isNominalChanged) "Perubahan Nominal Iuran" else "Perubahan Kategori Iuran",
+            description = "Memperbarui tarif iuran ${kategori.nama}: Rp${String.format("%,d", kategori.nominal).replace(',', '.')}",
+            category = ActivityCategory.IURAN,
+            priority = if (isNominalChanged) AlertPriority.MEDIUM else AlertPriority.LOW,
+            targetTable = "waste_categories",
+            targetId = kategori.id,
+            beforeData = "${previous.nama}: Rp${String.format("%,d", previous.nominal).replace(',', '.')}",
+            afterData = "${kategori.nama}: Rp${String.format("%,d", kategori.nominal).replace(',', '.')}"
+        )
 
         repositoryScope.launch {
             try {
@@ -585,12 +624,16 @@ object AppRepository {
     private suspend fun fetchWasteBillsFromSupabase() {
         try {
             val remote = SupabaseClient.apiService.getWasteBills()
+            val paymentsByBillId = runCatching {
+                SupabaseClient.apiService.getPayments().associateBy { it.billId }
+            }.getOrDefault(emptyMap())
             if (remote.isNotEmpty()) {
                 val mapped = remote.map { dto ->
                     val warga = _wargaList.value.find { it.id == dto.familyId }
                     val kategori = _kategoriList.value.find { it.id == dto.categoryId }
                     val custom = _customTarifMap[dto.familyId]
                         ?: _customTarifMap[warga?.namaKepalaKeluarga?.lowercase()?.trim()]
+                    val payment = dto.id?.let { paymentsByBillId[it] }
 
                     TagihanIuran(
                         id = dto.id ?: UUID.randomUUID().toString(),
@@ -610,7 +653,9 @@ object AppRepository {
                             "MENUNGGU_PEMBAYARAN" -> StatusIuran.MENUNGGU_PEMBAYARAN
                             "GAGAL" -> StatusIuran.GAGAL
                             else -> StatusIuran.BELUM_DIBAYAR
-                        }
+                        },
+                        tanggalBayar = payment?.paymentDate?.take(10),
+                        metodeBayar = payment?.paymentMethod
                     )
                 }
                 _tagihanList.value = mapped
@@ -656,17 +701,29 @@ object AppRepository {
     }
 
     fun catatPembayaranTunai(tagihanId: String, petugas: String) {
+        val target = _tagihanList.value.find { it.id == tagihanId } ?: return
+        val prevStatus = target.status.name
+        val todayId = PeriodFilterHelper.formatDateId(java.time.LocalDate.now())
         _tagihanList.value = _tagihanList.value.map {
             if (it.id == tagihanId) {
                 it.copy(
                     status = StatusIuran.LUNAS,
-                    tanggalBayar = "11 Nov 2026 (Hari ini)",
+                    tanggalBayar = todayId,
                     metodeBayar = "Tunai ke Bendahara",
                     namaPetugasPencatat = petugas
                 )
             } else it
         }
-        addActivityLog("Pembayaran Tunai", "Mencatat pembayaran tunai untuk tagihan $tagihanId oleh $petugas")
+        recordImportantActivity(
+            action = "Perubahan Status Pembayaran Manual",
+            description = "Mencatat pembayaran tunai ${target.namaWarga} (${target.periodeNama}) oleh $petugas",
+            category = ActivityCategory.IURAN,
+            priority = AlertPriority.MEDIUM,
+            targetTable = "waste_bills",
+            targetId = tagihanId,
+            beforeData = "${target.namaWarga}: $prevStatus",
+            afterData = "${target.namaWarga}: LUNAS (Tunai)"
+        )
 
         repositoryScope.launch {
             try {
@@ -804,14 +861,14 @@ object AppRepository {
 
     fun addLaporan(laporan: Laporan) {
         _laporanList.value = listOf(laporan) + _laporanList.value
-        addNotification(
-            AppNotification(
-                title = "Laporan Baru Diterima",
-                message = "${laporan.pelapor}: ${laporan.judul}",
-                timestamp = "Baru saja",
-                type = NotificationType.LAPORAN,
-                forAdmin = true
-            )
+        recordImportantActivity(
+            action = "Laporan Baru Masuk",
+            description = "${laporan.pelapor}: ${laporan.judul} (${laporan.lokasi})",
+            category = ActivityCategory.LAPORAN,
+            priority = AlertPriority.LOW,
+            targetTable = "reports",
+            targetId = laporan.id,
+            afterData = "${laporan.judul} • ${laporan.status.name}"
         )
 
         repositoryScope.launch {
@@ -847,16 +904,29 @@ object AppRepository {
     }
 
     fun updateStatusLaporan(laporanId: String, status: StatusLaporan, tanggapan: String? = null) {
+        val target = _laporanList.value.find { it.id == laporanId } ?: return
+        val prevStatus = target.status
+        val todayId = PeriodFilterHelper.formatDateId(java.time.LocalDate.now())
         _laporanList.value = _laporanList.value.map {
             if (it.id == laporanId) {
                 it.copy(
                     status = status,
                     tanggapanRt = tanggapan ?: it.tanggapanRt,
-                    tanggalTanggapan = "11 Nov 2026"
+                    tanggalTanggapan = todayId
                 )
             } else it
         }
-        addActivityLog("Tindak Lanjut Laporan", "Mengubah status laporan $laporanId menjadi ${status.name}")
+        val actionTitle = if (status == StatusLaporan.SELESAI) "Laporan Selesai Ditangani" else "Perubahan Status Laporan"
+        recordImportantActivity(
+            action = actionTitle,
+            description = "Status laporan '${target.judul}' diubah dari ${prevStatus.name} menjadi ${status.name}",
+            category = ActivityCategory.LAPORAN,
+            priority = if (status == StatusLaporan.DITOLAK) AlertPriority.MEDIUM else AlertPriority.LOW,
+            targetTable = "reports",
+            targetId = laporanId,
+            beforeData = "${target.judul}: ${prevStatus.name}",
+            afterData = "${target.judul}: ${status.name}"
+        )
 
         repositoryScope.launch {
             try {
@@ -869,7 +939,17 @@ object AppRepository {
     }
 
     fun deleteLaporan(laporanId: String) {
+        val target = _laporanList.value.find { it.id == laporanId } ?: return
         _laporanList.value = _laporanList.value.filterNot { it.id == laporanId }
+        recordImportantActivity(
+            action = "Penghapusan Laporan",
+            description = "Menghapus laporan '${target.judul}' (${target.lokasi})",
+            category = ActivityCategory.LAPORAN,
+            priority = AlertPriority.HIGH,
+            targetTable = "reports",
+            targetId = laporanId,
+            beforeData = "${target.judul} • Pelapor: ${target.pelapor} • Status: ${target.status.name}"
+        )
         repositoryScope.launch {
             try {
                 SupabaseClient.apiService.deleteReport("eq.$laporanId")
@@ -1249,20 +1329,109 @@ object AppRepository {
     }
 
     // =========================================================================
-    // 8. Notifikasi
+    // 8. Notifikasi (Activity Alert Center)
     // =========================================================================
     private val _notifications = MutableStateFlow(
         listOf(
-            AppNotification("n1", "Pembayaran Iuran Masuk", "Ahmad Fauzi (Blok A No. 04) membayar iuran Rp25.000 via QRIS.", "10 menit lalu", NotificationType.PEMBAYARAN, false, forAdmin = true),
-            AppNotification("n2", "Laporan Masuk Baru", "Dedi Supardi melaporkan pasokan air bersih di Blok D.", "1 jam lalu", NotificationType.LAPORAN, false, forAdmin = true),
-            AppNotification("n3", "Laporan Ditanggapi", "Pengurus RT menanggapi laporan lampu jalan di Blok B.", "2 jam lalu", NotificationType.LAPORAN, true, forAdmin = false),
-            AppNotification("n4", "Tagihan Iuran Baru", "Tagihan iuran sampah bulan November telah diterbitkan.", "1 hari lalu", NotificationType.TAGIHAN, true, forAdmin = false)
+            AppNotification(
+                id = "n1",
+                title = "Pembayaran Iuran Masuk",
+                message = "Ahmad Fauzi (Blok A No. 04) membayar iuran Rp25.000 via QRIS.",
+                timestamp = "10 menit lalu",
+                type = NotificationType.PEMBAYARAN,
+                isRead = false,
+                forAdmin = true,
+                category = ActivityCategory.IURAN,
+                priority = AlertPriority.LOW,
+                actorName = "Ahmad Fauzi",
+                dateIso = java.time.LocalDate.now().toString(),
+                activityLogId = "a1"
+            ),
+            AppNotification(
+                id = "n2",
+                title = "Laporan Masuk Baru",
+                message = "Dedi Supardi melaporkan pasokan air bersih di Blok D.",
+                timestamp = "1 jam lalu",
+                type = NotificationType.LAPORAN,
+                isRead = false,
+                forAdmin = true,
+                category = ActivityCategory.LAPORAN,
+                priority = AlertPriority.MEDIUM,
+                actorName = "Dedi Supardi",
+                dateIso = java.time.LocalDate.now().toString(),
+                activityLogId = "a2"
+            ),
+            AppNotification(
+                id = "n3",
+                title = "Laporan Ditanggapi",
+                message = "Pengurus RT menanggapi laporan lampu jalan di Blok B.",
+                timestamp = "2 jam lalu",
+                type = NotificationType.LAPORAN,
+                isRead = true,
+                forAdmin = false,
+                category = ActivityCategory.LAPORAN,
+                priority = AlertPriority.LOW,
+                dateIso = java.time.LocalDate.now().toString()
+            ),
+            AppNotification(
+                id = "n4",
+                title = "Tagihan Iuran Baru",
+                message = "Tagihan iuran sampah bulan November telah diterbitkan.",
+                timestamp = "1 hari lalu",
+                type = NotificationType.TAGIHAN,
+                isRead = true,
+                forAdmin = false,
+                category = ActivityCategory.IURAN,
+                priority = AlertPriority.LOW,
+                dateIso = java.time.LocalDate.now().minusDays(1).toString()
+            )
         )
     )
     val notifications: StateFlow<List<AppNotification>> = _notifications.asStateFlow()
 
     fun markNotificationAsRead(id: String) {
         _notifications.value = _notifications.value.map { if (it.id == id) it.copy(isRead = true) else it }
+        repositoryScope.launch {
+            runCatching {
+                SupabaseClient.apiService.updateNotification("eq.$id", mapOf("is_read" to true))
+            }
+        }
+    }
+
+    fun markAllAdminNotificationsAsRead() {
+        if (_currentUser.value.role != UserRole.ADMIN) return
+        val unreadIds = _notifications.value.filter { it.forAdmin && !it.isRead }.map { it.id }
+        _notifications.value = _notifications.value.map {
+            if (it.forAdmin) it.copy(isRead = true) else it
+        }
+        repositoryScope.launch {
+            unreadIds.forEach { id ->
+                runCatching {
+                    SupabaseClient.apiService.updateNotification("eq.$id", mapOf("is_read" to true))
+                }
+            }
+        }
+    }
+
+    fun getUnreadAdminNotificationCount(): Int {
+        if (_currentUser.value.role != UserRole.ADMIN) return 0
+        return _notifications.value.count { it.forAdmin && !it.isRead }
+    }
+
+    fun getNotificationsForCurrentUser(): List<AppNotification> {
+        return if (_currentUser.value.role == UserRole.ADMIN) {
+            _notifications.value.filter { it.forAdmin }
+        } else {
+            _notifications.value.filter { !it.forAdmin }
+        }
+    }
+
+    fun getActivityLogsForCurrentUser(): List<ActivityLog> {
+        return if (_currentUser.value.role == UserRole.ADMIN) {
+            _activityLogs.value
+        } else {
+            emptyList()
+        }
     }
 
     private fun addNotification(n: AppNotification) {
@@ -1270,19 +1439,154 @@ object AppRepository {
     }
 
     // =========================================================================
-    // 9. Activity Logs
+    // 9. Activity Logs (Permanent Audit Trail)
     // =========================================================================
     private val _activityLogs = MutableStateFlow(
         listOf(
-            ActivityLog("a1", "Verifikasi Pembayaran", "Konfirmasi pembayaran iuran Siti Rahmawati (Blok C No. 08)", "1 jam lalu"),
-            ActivityLog("a2", "Tindak Lanjut Aduan", "Mengubah status aduan Lampu Jalan menjadi DIPROSES", "3 jam lalu"),
-            ActivityLog("a3", "Publikasi Pengumuman", "Mempublikasikan jadwal Kerja Bakti Minggu 15 Nov", "Kemarin")
+            ActivityLog(
+                id = "a1",
+                action = "Verifikasi Pembayaran",
+                description = "Konfirmasi pembayaran iuran Siti Rahmawati (Blok C No. 08)",
+                timeAgo = "1 jam lalu",
+                actorId = "admin-1",
+                actorName = "H. Supriyadi (Ketua RT 06)",
+                category = ActivityCategory.IURAN,
+                targetId = "t-siti",
+                beforeData = "BELUM_DIBAYAR",
+                afterData = "LUNAS (QRIS)",
+                priority = AlertPriority.LOW,
+                createdAt = "${com.example.rtconnect.util.PeriodFilterHelper.formatDateId(java.time.LocalDate.now())} • 10:15",
+                dateIso = java.time.LocalDate.now().toString()
+            ),
+            ActivityLog(
+                id = "a2",
+                action = "Tindak Lanjut Aduan",
+                description = "Mengubah status aduan Lampu Jalan menjadi DIPROSES",
+                timeAgo = "3 jam lalu",
+                actorId = "admin-1",
+                actorName = "H. Supriyadi (Ketua RT 06)",
+                category = ActivityCategory.LAPORAN,
+                targetId = "l1",
+                beforeData = "BARU",
+                afterData = "DIPROSES",
+                priority = AlertPriority.MEDIUM,
+                createdAt = "${com.example.rtconnect.util.PeriodFilterHelper.formatDateId(java.time.LocalDate.now())} • 08:30",
+                dateIso = java.time.LocalDate.now().toString()
+            ),
+            ActivityLog(
+                id = "a3",
+                action = "Publikasi Pengumuman",
+                description = "Mempublikasikan jadwal Kerja Bakti Minggu 15 Nov",
+                timeAgo = "Kemarin",
+                actorId = "admin-1",
+                actorName = "H. Supriyadi (Ketua RT 06)",
+                category = ActivityCategory.ADMINISTRASI,
+                targetId = "p1",
+                priority = AlertPriority.LOW,
+                createdAt = "${com.example.rtconnect.util.PeriodFilterHelper.formatDateId(java.time.LocalDate.now().minusDays(1))} • 16:00",
+                dateIso = java.time.LocalDate.now().minusDays(1).toString()
+            )
         )
     )
     val activityLogs: StateFlow<List<ActivityLog>> = _activityLogs.asStateFlow()
 
-    private fun addActivityLog(action: String, description: String) {
-        val log = ActivityLog(UUID.randomUUID().toString(), action, description, "Baru saja")
+    fun recordImportantActivity(
+        action: String,
+        description: String,
+        category: ActivityCategory,
+        priority: AlertPriority,
+        targetTable: String = "",
+        targetId: String = "",
+        beforeData: String? = null,
+        afterData: String? = null
+    ) {
+        val nowDate = java.time.LocalDate.now()
+        val nowTime = java.time.LocalTime.now()
+        val timeStr = String.format("%02d:%02d", nowTime.hour, nowTime.minute)
+        val dateIso = nowDate.toString()
+        val formattedCreated = "${com.example.rtconnect.util.PeriodFilterHelper.formatDateId(nowDate)} • $timeStr"
+        val actor = _currentUser.value
+        val logId = UUID.randomUUID().toString()
+
+        val log = ActivityLog(
+            id = logId,
+            action = action,
+            description = description,
+            timeAgo = "Baru saja • $timeStr",
+            actorId = actor.id,
+            actorName = actor.fullName,
+            category = category,
+            targetId = targetId,
+            beforeData = beforeData,
+            afterData = afterData,
+            priority = priority,
+            createdAt = formattedCreated,
+            dateIso = dateIso
+        )
         _activityLogs.value = listOf(log) + _activityLogs.value
+
+        val notifType = when (category) {
+            ActivityCategory.WARGA -> NotificationType.WARGA
+            ActivityCategory.IURAN -> NotificationType.PEMBAYARAN
+            ActivityCategory.LAPORAN -> NotificationType.LAPORAN
+            ActivityCategory.ADMINISTRASI -> NotificationType.ADMINISTRASI
+        }
+        val alert = AppNotification(
+            id = UUID.randomUUID().toString(),
+            title = action,
+            message = description,
+            timestamp = "Baru saja • $timeStr",
+            type = notifType,
+            isRead = false,
+            forAdmin = true,
+            category = category,
+            priority = priority,
+            actorName = actor.fullName,
+            dateIso = dateIso,
+            activityLogId = logId
+        )
+        _notifications.value = listOf(alert) + _notifications.value
+
+        repositoryScope.launch {
+            runCatching {
+                SupabaseClient.apiService.createActivityLog(
+                    ActivityLogDto(
+                        action = action,
+                        targetTable = targetTable.ifBlank { category.name.lowercase() },
+                        targetId = targetId.ifBlank { null },
+                        actorName = actor.fullName,
+                        category = category.name,
+                        priority = priority.name,
+                        description = description,
+                        beforeData = beforeData,
+                        afterData = afterData
+                    )
+                )
+            }
+            runCatching {
+                SupabaseClient.apiService.createNotification(
+                    NotificationDto(
+                        title = action,
+                        body = description,
+                        type = notifType.name,
+                        referenceId = logId,
+                        isRead = false,
+                        priority = priority.name,
+                        category = category.name,
+                        actorName = actor.fullName,
+                        forAdmin = true
+                    )
+                )
+            }
+        }
+    }
+
+    private fun addActivityLog(action: String, description: String) {
+        recordImportantActivity(
+            action = action,
+            description = description,
+            category = ActivityCategory.ADMINISTRASI,
+            priority = AlertPriority.LOW
+        )
     }
 }

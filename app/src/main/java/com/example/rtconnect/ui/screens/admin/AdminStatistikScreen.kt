@@ -9,7 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -17,22 +17,43 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.rtconnect.data.repository.AppRepository
 import com.example.rtconnect.ui.components.AdminTopAppBar
-import com.example.rtconnect.ui.components.MonthlyPaymentBarChart
+import com.example.rtconnect.ui.components.DynamicPeriodBarChart
+import com.example.rtconnect.ui.components.EmptyStateView
+import com.example.rtconnect.ui.components.PeriodFilterControl
 import com.example.rtconnect.ui.components.StatCard
 import com.example.rtconnect.ui.theme.*
+import com.example.rtconnect.util.PeriodFilterHelper
+import com.example.rtconnect.util.StatistikFilterState
 
 @Composable
 fun AdminStatistikScreen(
     onBackClick: () -> Unit = {},
     onNavigateToNotifikasi: () -> Unit = {}
 ) {
+    val tagihanList by AppRepository.tagihanList.collectAsState()
+    val laporanList by AppRepository.laporanList.collectAsState()
+    val notifications by AppRepository.notifications.collectAsState()
+    val isLoading by AppRepository.isLoading.collectAsState()
+
+    val unreadNotifs = notifications.count { !it.isRead && it.forAdmin }
+    var filterState by remember { mutableStateOf(StatistikFilterState.defaultState()) }
+
+    val summary = remember(filterState, tagihanList, laporanList) {
+        PeriodFilterHelper.computeFilteredStatistik(
+            filter = filterState,
+            tagihanList = tagihanList,
+            laporanList = laporanList
+        )
+    }
+
     Scaffold(
         topBar = {
             AdminTopAppBar(
                 title = "Statistik Lingkungan",
                 subtitle = "Ringkasan data RT 06",
-                unreadNotifCount = 2,
+                unreadNotifCount = unreadNotifs,
                 showBack = true,
                 onBackClick = onBackClick,
                 onNotificationClick = onNavigateToNotifikasi
@@ -49,80 +70,51 @@ fun AdminStatistikScreen(
         ) {
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Title & Subtitle matching Figma Screen 8
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "Statistik lingkungan",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = RTNavy,
-                            fontSize = 22.sp
-                        )
-                    )
-                    Text(
-                        text = "Gambaran pembayaran dan penanganan laporan RT 06.",
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            color = RTMuted,
-                            fontSize = 12.sp
-                        )
-                    )
-                }
-            }
+            Text(
+                text = "Statistik lingkungan",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = RTNavy,
+                    fontSize = 22.sp
+                )
+            )
+            Text(
+                text = "Gambaran pembayaran dan penanganan laporan RT 06.",
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = RTMuted,
+                    fontSize = 12.sp
+                )
+            )
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Period Selector Pill
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(RTWhite)
-                    .border(1.dp, RTBorder, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Outlined.CalendarToday,
-                        contentDescription = null,
-                        tint = RTTeal,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "November 2026 ▼",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            color = RTText,
-                            fontSize = 12.sp
-                        )
-                    )
-                }
-            }
+            // Filter Periode Bersama (Harian / Bulanan / Tahunan / Kustom)
+            PeriodFilterControl(
+                filterState = filterState,
+                onFilterChange = { filterState = it }
+            )
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             // 4-Grid Key Metrics
+            val selesaiPct = if (summary.totalLaporan > 0) (summary.laporanSelesai * 100) / summary.totalLaporan else 0
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 StatCard(
                     title = "Kepatuhan iuran",
-                    value = "85%",
-                    subtitle = "45 dari 53 keluarga",
-                    badgeText = "TARGET 100%",
+                    value = "${summary.kepatuhanPersen}%",
+                    subtitle = "${summary.jumlahLunas} dari ${summary.totalTagihan} tagihan",
+                    badgeText = "${summary.kepatuhanPersen}%",
                     badgeColor = RTMint,
                     badgeTextColor = RTTeal,
                     modifier = Modifier.weight(1f)
                 )
                 StatCard(
-                    title = "Laporan masuk",
-                    value = "12",
-                    subtitle = "Selama November 2026",
+                    title = "Pemasukan iuran",
+                    value = PeriodFilterHelper.formatRupiah(summary.totalPemasukan),
+                    subtitle = "${summary.jumlahBelumBayar} tagihan belum bayar",
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -134,32 +126,35 @@ fun AdminStatistikScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 StatCard(
+                    title = "Laporan masuk",
+                    value = "${summary.totalLaporan}",
+                    subtitle = "Pada periode terpilih",
+                    modifier = Modifier.weight(1f)
+                )
+                StatCard(
                     title = "Laporan selesai",
-                    value = "7",
-                    subtitle = "58% dari seluruh laporan",
+                    value = "${summary.laporanSelesai}",
+                    subtitle = "$selesaiPct% dari laporan masuk",
                     badgeText = "SELESAI",
                     badgeColor = RTMint,
                     badgeTextColor = RTTeal,
                     modifier = Modifier.weight(1f)
                 )
-                StatCard(
-                    title = "Rata penanganan",
-                    value = "2 hari",
-                    subtitle = "Dari laporan hingga selesai",
-                    modifier = Modifier.weight(1f)
-                )
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-            // Tren Pembayaran Iuran Sampah (Bar Chart)
-            MonthlyPaymentBarChart(
-                months = listOf("Jun", "Jul", "Agu", "Sep", "Okt", "Nov"),
-                values = listOf(0.75f, 0.80f, 0.88f, 0.92f, 0.86f, 0.85f),
+            // Grafik Dinamis Sesuai Periode
+            DynamicPeriodBarChart(
+                title = summary.chartTitle,
+                subtitle = summary.chartSubtitle,
+                badgeText = summary.chartBadge,
+                points = summary.chartPoints,
+                isLoading = isLoading,
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             // Laporan per Kategori Card
             Card(
@@ -167,7 +162,8 @@ fun AdminStatistikScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .border(1.dp, RTBorder, RoundedCornerShape(16.dp)),
-                colors = CardDefaults.cardColors(containerColor = RTWhite)
+                colors = CardDefaults.cardColors(containerColor = RTWhite),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text(
@@ -180,13 +176,24 @@ fun AdminStatistikScreen(
                     )
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    CategoryProgressRow(category = "Sampah", count = 5, total = 12, barColor = RTTeal)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    CategoryProgressRow(category = "Keamanan", count = 3, total = 12, barColor = RTNavy)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    CategoryProgressRow(category = "Kekeringan", count = 2, total = 12, barColor = RTAmber)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    CategoryProgressRow(category = "Lingkungan", count = 2, total = 12, barColor = RTTeal.copy(alpha = 0.7f))
+                    if (summary.totalLaporan == 0) {
+                        EmptyStateView(
+                            title = "Belum Ada Laporan",
+                            message = "Tidak ada laporan warga pada periode ${summary.periodLabel}.",
+                            icon = Icons.Outlined.Inbox
+                        )
+                    } else {
+                        val barColors = listOf(RTTeal, RTNavy, RTAmber, RTTeal.copy(alpha = 0.7f))
+                        summary.laporanPerKategori.forEachIndexed { idx, (katName, cnt) ->
+                            if (idx > 0) Spacer(modifier = Modifier.height(10.dp))
+                            CategoryProgressRow(
+                                category = katName,
+                                count = cnt,
+                                total = summary.totalLaporan.coerceAtLeast(1),
+                                barColor = barColors.getOrElse(idx) { RTTeal }
+                            )
+                        }
+                    }
                 }
             }
 
@@ -198,7 +205,8 @@ fun AdminStatistikScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .border(1.dp, RTBorder, RoundedCornerShape(16.dp)),
-                colors = CardDefaults.cardColors(containerColor = RTWhite)
+                colors = CardDefaults.cardColors(containerColor = RTWhite),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text(
@@ -215,11 +223,11 @@ fun AdminStatistikScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        StatusCountBox(count = "7", label = "Selesai", bgColor = RTMint, textColor = RTTeal, modifier = Modifier.weight(1f))
+                        StatusCountBox(count = "${summary.laporanSelesai}", label = "Selesai", bgColor = RTMint, textColor = RTTeal, modifier = Modifier.weight(1f))
                         Spacer(modifier = Modifier.width(8.dp))
-                        StatusCountBox(count = "3", label = "Diproses", bgColor = RTWarning, textColor = RTAmber, modifier = Modifier.weight(1f))
+                        StatusCountBox(count = "${summary.laporanDiproses}", label = "Diproses", bgColor = RTWarning, textColor = RTAmber, modifier = Modifier.weight(1f))
                         Spacer(modifier = Modifier.width(8.dp))
-                        StatusCountBox(count = "2", label = "Menunggu", bgColor = RTDanger, textColor = RTRed, modifier = Modifier.weight(1f))
+                        StatusCountBox(count = "${summary.laporanBaru}", label = "Menunggu", bgColor = RTDanger, textColor = RTRed, modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -228,7 +236,7 @@ fun AdminStatistikScreen(
 
             // Footnote
             Text(
-                text = "Sumber data pembayaran dan laporan warga RT 06 • Diperbarui 10 November 2026",
+                text = "Sumber data pembayaran dan laporan warga RT 06 • Periode: ${summary.periodLabel}",
                 style = MaterialTheme.typography.bodySmall.copy(
                     color = RTMuted,
                     fontSize = 11.sp

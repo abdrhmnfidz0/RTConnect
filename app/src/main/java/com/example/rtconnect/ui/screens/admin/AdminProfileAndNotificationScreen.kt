@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -18,12 +19,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.rtconnect.data.model.ActivityCategory
+import com.example.rtconnect.data.model.ActivityLog
+import com.example.rtconnect.data.model.AlertPriority
+import com.example.rtconnect.data.model.AppNotification
+import com.example.rtconnect.data.model.UserRole
 import com.example.rtconnect.data.repository.AppRepository
+import java.time.LocalDate
 import com.example.rtconnect.ui.components.AdminTopAppBar
 import com.example.rtconnect.ui.components.EmptyStateView
 import com.example.rtconnect.ui.screens.warga.ProfileItemRow
@@ -370,67 +379,513 @@ fun ChangePasswordDialog(
 }
 
 // -----------------------------------------------------------------------------
-// NOTIFIKASI ADMIN SCREEN
+// PUSAT NOTIFIKASI & RIWAYAT AKTIVITAS ADMIN (ACTIVITY ALERT CENTER)
 // -----------------------------------------------------------------------------
 @Composable
 fun AdminNotificationScreen(
     onBackClick: () -> Unit
 ) {
+    val currentUser by AppRepository.currentUser.collectAsState()
     val notifications by AppRepository.notifications.collectAsState()
-    val adminNotifs = notifications.filter { it.forAdmin }
+    val activityLogs by AppRepository.activityLogs.collectAsState()
+
+    val isAdmin = currentUser.role == UserRole.ADMIN
+    val adminNotifs = if (isAdmin) notifications.filter { it.forAdmin } else emptyList()
+    val visibleLogs = if (isAdmin) activityLogs else emptyList()
+    val unreadCount = adminNotifs.count { !it.isRead }
+
+    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Peringatan, 1 = Riwayat Aktivitas
+    var selectedPriority by remember { mutableStateOf<AlertPriority?>(null) }
+    var selectedCategory by remember { mutableStateOf<ActivityCategory?>(null) }
+    var selectedDateFilter by remember { mutableStateOf("SEMUA") } // SEMUA, HARI_INI, 7_HARI
+
+    var detailAlert by remember { mutableStateOf<AppNotification?>(null) }
+    var detailLog by remember { mutableStateOf<ActivityLog?>(null) }
+
+    val todayStr = remember { LocalDate.now().toString() }
+    val sevenDaysAgoStr = remember { LocalDate.now().minusDays(7).toString() }
+
+    val filteredNotifs = adminNotifs.filter { n ->
+        val matchesPriority = selectedPriority == null || n.priority == selectedPriority
+        val matchesCategory = selectedCategory == null || n.category == selectedCategory
+        val matchesDate = when (selectedDateFilter) {
+            "HARI_INI" -> n.dateIso == todayStr || n.dateIso.isBlank()
+            "7_HARI" -> n.dateIso.isBlank() || n.dateIso >= sevenDaysAgoStr
+            else -> true
+        }
+        matchesPriority && matchesCategory && matchesDate
+    }
+
+    val filteredLogs = visibleLogs.filter { l ->
+        val matchesPriority = selectedPriority == null || l.priority == selectedPriority
+        val matchesCategory = selectedCategory == null || l.category == selectedCategory
+        val matchesDate = when (selectedDateFilter) {
+            "HARI_INI" -> l.dateIso == todayStr || l.dateIso.isBlank()
+            "7_HARI" -> l.dateIso.isBlank() || l.dateIso >= sevenDaysAgoStr
+            else -> true
+        }
+        matchesPriority && matchesCategory && matchesDate
+    }
 
     Scaffold(
         topBar = {
             AdminTopAppBar(
-                title = "Notifikasi Pengurus",
-                subtitle = "${adminNotifs.count { !it.isRead }} pesan baru",
+                title = "Pusat Aktivitas & Alert",
+                subtitle = "$unreadCount peringatan belum dibaca",
+                unreadNotifCount = unreadCount,
                 showBack = true,
                 onBackClick = onBackClick
             )
         },
         containerColor = RTCanvas
     ) { paddingValues ->
-        if (adminNotifs.isEmpty()) {
-            EmptyStateView(
-                title = "Tidak Ada Notifikasi",
-                message = "Belum ada laporan atau aktivitas baru dari warga RT 06.",
-                icon = Icons.Outlined.NotificationsNone
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(paddingValues),
-                contentPadding = PaddingValues(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+        if (!isAdmin) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+                contentAlignment = Alignment.Center
             ) {
-                items(adminNotifs, key = { it.id }) { item ->
-                    Card(
+                EmptyStateView(
+                    title = "Akses Dibatasi",
+                    message = "Catatan aktivitas administratif hanya dapat diakses oleh pengurus RT.",
+                    icon = Icons.Outlined.Lock
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+            ) {
+                // Minimalist Segmented Tab: [ Peringatan ] [ Riwayat Aktivitas ]
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(RTWhite)
+                        .border(1.dp, RTBorder, RoundedCornerShape(12.dp))
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(
+                        "Peringatan ($unreadCount)" to 0,
+                        "Riwayat (${visibleLogs.size})" to 1
+                    ).forEach { (label, idx) ->
+                        val active = selectedTab == idx
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(if (active) RTNavy else Color.Transparent)
+                                .clickable { selectedTab = idx },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    color = if (active) RTWhite else RTMuted,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 12.sp
+                                )
+                            )
+                        }
+                    }
+                }
+
+                // Filter Chips: Prioritas, Kategori & Tanggal
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        FilterChip(
+                            selected = selectedPriority == null && selectedCategory == null && selectedDateFilter == "SEMUA",
+                            onClick = {
+                                selectedPriority = null
+                                selectedCategory = null
+                                selectedDateFilter = "SEMUA"
+                            },
+                            label = { Text("Semua", fontSize = 11.sp) }
+                        )
+                    }
+                    AlertPriority.entries.forEach { prio ->
+                        item {
+                            FilterChip(
+                                selected = selectedPriority == prio,
+                                onClick = { selectedPriority = if (selectedPriority == prio) null else prio },
+                                label = { Text(prio.label, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                    ActivityCategory.entries.forEach { cat ->
+                        item {
+                            FilterChip(
+                                selected = selectedCategory == cat,
+                                onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
+                                label = { Text(cat.label, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                    item {
+                        FilterChip(
+                            selected = selectedDateFilter == "HARI_INI",
+                            onClick = { selectedDateFilter = if (selectedDateFilter == "HARI_INI") "SEMUA" else "HARI_INI" },
+                            label = { Text("Hari Ini", fontSize = 11.sp) }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = selectedDateFilter == "7_HARI",
+                            onClick = { selectedDateFilter = if (selectedDateFilter == "7_HARI") "SEMUA" else "7_HARI" },
+                            label = { Text("7 Hari", fontSize = 11.sp) }
+                        )
+                    }
+                }
+
+                // "Tandai Semua Dibaca" row on Peringatan tab
+                if (selectedTab == 0 && unreadCount > 0) {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(1.dp, if (!item.isRead) RTTeal else RTBorder, RoundedCornerShape(12.dp))
-                            .clickable { AppRepository.markNotificationAsRead(item.id) },
-                        colors = CardDefaults.cardColors(containerColor = if (!item.isRead) RTMint.copy(alpha = 0.25f) else RTWhite)
+                            .padding(horizontal = 20.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.End
                     ) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.Top) {
-                            Box(
-                                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)).background(if (!item.isRead) RTMint else RTCanvas),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(imageVector = Icons.Outlined.NotificationsActive, contentDescription = null, tint = if (!item.isRead) RTTeal else RTMuted, modifier = Modifier.size(20.dp))
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(text = item.title, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, color = RTNavy, fontSize = 14.sp))
-                                    Text(text = item.timestamp, style = MaterialTheme.typography.bodySmall.copy(color = RTMuted, fontSize = 10.sp))
+                        TextButton(
+                            onClick = { AppRepository.markAllAdminNotificationsAsRead() },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.DoneAll,
+                                contentDescription = null,
+                                tint = RTTeal,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Tandai Semua Dibaca",
+                                color = RTTeal,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+
+                // Content List
+                if (selectedTab == 0) {
+                    if (filteredNotifs.isEmpty()) {
+                        EmptyStateView(
+                            title = "Tidak Ada Peringatan",
+                            message = "Belum ada peringatan aktivitas penting sesuai filter yang dipilih.",
+                            icon = Icons.Outlined.NotificationsNone
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(filteredNotifs, key = { it.id }) { item ->
+                                val (prioBg, prioColor) = priorityColors(item.priority)
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .border(
+                                            1.dp,
+                                            if (!item.isRead) RTTeal else RTBorder,
+                                            RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable {
+                                            AppRepository.markNotificationAsRead(item.id)
+                                            detailAlert = item
+                                        },
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = if (!item.isRead) RTMint.copy(alpha = 0.22f) else RTWhite
+                                    ),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(14.dp),
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(38.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(prioBg),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = when (item.priority) {
+                                                    AlertPriority.HIGH -> Icons.Outlined.WarningAmber
+                                                    AlertPriority.MEDIUM -> Icons.Outlined.NotificationsActive
+                                                    AlertPriority.LOW -> Icons.Outlined.Info
+                                                },
+                                                contentDescription = null,
+                                                tint = prioColor,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = item.title,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f),
+                                                    style = MaterialTheme.typography.labelLarge.copy(
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = RTNavy,
+                                                        fontSize = 14.sp
+                                                    )
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .background(prioBg)
+                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                ) {
+                                                    Text(
+                                                        text = item.priority.label,
+                                                        color = prioColor,
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text(
+                                                text = item.message,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    color = RTText,
+                                                    fontSize = 12.sp,
+                                                    lineHeight = 17.sp
+                                                )
+                                            )
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    text = "${item.category.label}${if (!item.actorName.isNullOrBlank()) " • ${item.actorName}" else ""}",
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f),
+                                                    style = MaterialTheme.typography.labelSmall.copy(color = RTMuted, fontSize = 11.sp)
+                                                )
+                                                Text(
+                                                    text = item.timestamp,
+                                                    style = MaterialTheme.typography.labelSmall.copy(color = RTMuted, fontSize = 10.sp)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(text = item.message, style = MaterialTheme.typography.bodySmall.copy(color = RTText, fontSize = 12.sp))
+                            }
+                        }
+                    }
+                } else {
+                    if (filteredLogs.isEmpty()) {
+                        EmptyStateView(
+                            title = "Belum Ada Riwayat Aktivitas",
+                            message = "Catatan aktivitas administratif akan tersimpan secara permanen di sini.",
+                            icon = Icons.Outlined.History
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(filteredLogs, key = { it.id }) { log ->
+                                val (prioBg, prioColor) = priorityColors(log.priority)
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .border(1.dp, RTBorder, RoundedCornerShape(14.dp))
+                                        .clickable { detailLog = log },
+                                    colors = CardDefaults.cardColors(containerColor = RTWhite),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                                ) {
+                                    Column(modifier = Modifier.padding(14.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = log.action,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f),
+                                                style = MaterialTheme.typography.labelLarge.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = RTNavy,
+                                                    fontSize = 14.sp
+                                                )
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(prioBg)
+                                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                                            ) {
+                                                Text(
+                                                    text = log.priority.label,
+                                                    color = prioColor,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = log.description,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.bodySmall.copy(color = RTText, fontSize = 12.sp)
+                                        )
+                                        if (!log.beforeData.isNullOrBlank() || !log.afterData.isNullOrBlank()) {
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Text(
+                                                text = "${log.beforeData ?: "-"}  →  ${log.afterData ?: "Dihapus"}",
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    color = RTTeal,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 11.sp
+                                                )
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(
+                                            text = "${log.actorName} • ${log.createdAt.ifBlank { log.timeAgo }}",
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.labelSmall.copy(color = RTMuted, fontSize = 11.sp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    // Detail Dialog for Alert or Activity Log
+    val linkedLog = detailAlert?.activityLogId?.let { id -> visibleLogs.find { it.id == id } }
+    val activeLog = detailLog ?: linkedLog
+    if (detailAlert != null || detailLog != null) {
+        val titleText = detailAlert?.title ?: detailLog?.action ?: ""
+        val descText = detailAlert?.message ?: detailLog?.description ?: ""
+        val prio = detailAlert?.priority ?: detailLog?.priority ?: AlertPriority.LOW
+        val cat = detailAlert?.category ?: detailLog?.category ?: ActivityCategory.ADMINISTRASI
+        val actor = detailAlert?.actorName ?: detailLog?.actorName ?: "Administrator"
+        val timeText = activeLog?.createdAt?.ifBlank { detailAlert?.timestamp ?: "" } ?: (detailAlert?.timestamp ?: "")
+        val (prioBg, prioColor) = priorityColors(prio)
+
+        AlertDialog(
+            onDismissRequest = {
+                detailAlert = null
+                detailLog = null
+            },
+            containerColor = RTWhite,
+            shape = RoundedCornerShape(20.dp),
+            title = {
+                Column {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(prioBg)
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = "${prio.label} • ${cat.label}",
+                            color = prioColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = titleText,
+                        fontWeight = FontWeight.Bold,
+                        color = RTNavy,
+                        fontSize = 17.sp
+                    )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(text = descText, color = RTText, fontSize = 13.sp, lineHeight = 19.sp)
+                    HorizontalDivider(color = RTBorder)
+                    Text(text = "Pelaku: $actor", color = RTMuted, fontSize = 12.sp)
+                    if (timeText.isNotBlank()) {
+                        Text(text = "Waktu: $timeText", color = RTMuted, fontSize = 12.sp)
+                    }
+                    if (activeLog != null && (!activeLog.beforeData.isNullOrBlank() || !activeLog.afterData.isNullOrBlank())) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(RTCanvas)
+                                .padding(10.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (!activeLog.beforeData.isNullOrBlank()) {
+                                    Text(text = "Sebelum: ${activeLog.beforeData}", color = RTMuted, fontSize = 11.sp)
+                                }
+                                if (!activeLog.afterData.isNullOrBlank()) {
+                                    Text(text = "Sesudah: ${activeLog.afterData}", color = RTTeal, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        detailAlert = null
+                        detailLog = null
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = RTTeal)
+                ) {
+                    Text("Tutup", color = RTWhite, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+}
+
+private fun priorityColors(priority: AlertPriority): Pair<Color, Color> {
+    return when (priority) {
+        AlertPriority.HIGH -> RTDanger to RTRed
+        AlertPriority.MEDIUM -> RTWarning to RTAmber
+        AlertPriority.LOW -> RTMint to RTTeal
     }
 }

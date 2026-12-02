@@ -284,3 +284,82 @@ data class RefreshTokenRequest(
     @SerializedName("refresh_token")
     val refreshToken: String
 )
+
+data class NotificationDto(
+    @SerializedName("id")
+    val id: String? = null,
+
+    @SerializedName("user_id")
+    val userId: String? = null,
+
+    @SerializedName("title")
+    val title: String,
+
+    @SerializedName("body")
+    val body: String,
+
+    @SerializedName("type")
+    val type: String = "ADMINISTRASI",
+
+    @SerializedName("reference_id")
+    val referenceId: String? = null,
+
+    @SerializedName("is_read")
+    val isRead: Boolean = false,
+
+    @SerializedName("priority")
+    val priority: String? = "LOW",
+
+    @SerializedName("category")
+    val category: String? = "ADMINISTRASI",
+
+    @SerializedName("actor_name")
+    val actorName: String? = null,
+
+    @SerializedName("for_admin")
+    val forAdmin: Boolean? = true,
+
+    @SerializedName("created_at")
+    val createdAt: String? = null
+)
+
+data class ActivityLogDto(
+    @SerializedName("id")
+    val id: String? = null,
+
+    @SerializedName("admin_id")
+    val adminId: String? = null,
+
+    @SerializedName("action")
+    val action: String,
+
+    @SerializedName("target_table")
+    val targetTable: String,
+
+    @SerializedName("target_id")
+    val targetId: String? = null,
+
+    @SerializedName("actor_name")
+    val actorName: String? = null,
+
+    @SerializedName("category")
+    val category: String? = "ADMINISTRASI",
+
+    @SerializedName("priority")
+    val priority: String? = "LOW",
+
+    @SerializedName("description")
+    val description: String? = null,
+
+    @SerializedName("before_data")
+    val beforeData: String? = null,
+
+    @SerializedName("after_data")
+    val afterData: String? = null,
+
+    @SerializedName("details")
+    val details: Map<String, @JvmSuppressWildcards Any?>? = null,
+
+    @SerializedName("created_at")
+    val createdAt: String? = null
+)

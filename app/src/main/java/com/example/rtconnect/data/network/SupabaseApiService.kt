@@ -189,4 +189,31 @@ interface SupabaseApiService {
         @Query("grant_type") grantType: String = "refresh_token",
         @Body request: RefreshTokenRequest
     ): Response<SignInResponse>
+
+    // =========================================================================
+    // 9. NOTIFICATIONS & ACTIVITY LOGS
+    // =========================================================================
+    @GET("rest/v1/notifications?select=*&order=created_at.desc")
+    suspend fun getNotifications(): List<NotificationDto>
+
+    @POST("rest/v1/notifications")
+    suspend fun createNotification(
+        @Body notification: NotificationDto,
+        @Header("Prefer") prefer: String = "return=representation"
+    ): List<NotificationDto>
+
+    @PATCH("rest/v1/notifications")
+    suspend fun updateNotification(
+        @Query("id") idFilter: String,
+        @Body updates: Map<String, @JvmSuppressWildcards Any?>
+    ): Response<Unit>
+
+    @GET("rest/v1/activity_logs?select=*&order=created_at.desc")
+    suspend fun getActivityLogs(): List<ActivityLogDto>
+
+    @POST("rest/v1/activity_logs")
+    suspend fun createActivityLog(
+        @Body activityLog: ActivityLogDto,
+        @Header("Prefer") prefer: String = "return=representation"
+    ): List<ActivityLogDto>
 }

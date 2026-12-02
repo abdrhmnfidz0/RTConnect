@@ -232,3 +232,99 @@ CREATE POLICY "Warga read own reports" ON reports FOR SELECT USING (reporter_id 
 CREATE POLICY "Warga read own bansos" ON social_assistance_recipients FOR SELECT USING (
     family_id IN (SELECT id FROM families WHERE phone_number = (SELECT phone_number FROM profiles WHERE id = auth.uid()))
 );
+
+-- ==============================================================
+-- IMPORTANT ACTIVITY ALERT & AUDIT LOG EXTENSIONS
+-- ==============================================================
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS priority TEXT DEFAULT 'LOW';
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS category TEXT DEFAULT 'ADMINISTRASI';
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS actor_name TEXT;
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS for_admin BOOLEAN DEFAULT TRUE;
+
+ALTER TABLE activity_logs ADD COLUMN IF NOT EXISTS actor_name TEXT;
+ALTER TABLE activity_logs ADD COLUMN IF NOT EXISTS category TEXT DEFAULT 'ADMINISTRASI';
+ALTER TABLE activity_logs ADD COLUMN IF NOT EXISTS priority TEXT DEFAULT 'LOW';
+ALTER TABLE activity_logs ADD COLUMN IF NOT EXISTS description TEXT;
+ALTER TABLE activity_logs ADD COLUMN IF NOT EXISTS before_data TEXT;
+ALTER TABLE activity_logs ADD COLUMN IF NOT EXISTS after_data TEXT;
+
+-- Warga hanya dapat membaca notifikasi milik dirinya sendiri (bukan alert internal admin)
+CREATE POLICY "Warga read own notifications" ON notifications FOR SELECT USING (
+    for_admin = FALSE AND user_id = auth.uid()
+);
+CREATE POLICY "Warga update own notifications read status" ON notifications FOR UPDATE USING (
+    for_admin = FALSE AND user_id = auth.uid()
+) WITH CHECK (
+    for_admin = FALSE AND user_id = auth.uid()
+);
+
+-- Trigger database otomatis untuk mencatat aktivitas penting pada tabel inti
+CREATE OR REPLACE FUNCTION log_important_db_activity() RETURNS TRIGGER AS $$
+DECLARE
+    v_action TEXT;
+    v_priority TEXT := 'LOW';
+    v_category TEXT := 'ADMINISTRASI';
+    v_target_id TEXT;
+    v_desc TEXT;
+BEGIN
+    IF TG_TABLE_NAME = 'families' THEN
+        v_category := 'WARGA';
+        IF TG_OP = 'INSERT' THEN
+            v_action := 'Penambahan Data Warga';
+            v_target_id := NEW.id::TEXT;
+            v_desc := 'Menambahkan warga: ' || NEW.head_of_family_name;
+        ELSIF TG_OP = 'UPDATE' THEN
+            v_action := 'Perubahan Data Warga';
+            v_priority := CASE WHEN NEW.head_of_family_name IS DISTINCT FROM OLD.head_of_family_name OR NEW.address_block IS DISTINCT FROM OLD.address_block THEN 'MEDIUM' ELSE 'LOW' END;
+            v_target_id := NEW.id::TEXT;
+            v_desc := 'Memperbarui data warga: ' || NEW.head_of_family_name;
+        ELSIF TG_OP = 'DELETE' THEN
+            v_action := 'Penghapusan Data Warga';
+            v_priority := 'HIGH';
+            v_target_id := OLD.id::TEXT;
+            v_desc := 'Menghapus data warga: ' || OLD.head_of_family_name;
+        END IF;
+    ELSIF TG_TABLE_NAME = 'waste_categories' AND TG_OP = 'UPDATE' THEN
+        v_category := 'IURAN';
+        v_action := 'Perubahan Nominal Iuran';
+        v_priority := 'MEDIUM';
+        v_target_id := NEW.id::TEXT;
+        v_desc := 'Perubahan tarif ' || NEW.name || ': ' || OLD.amount || ' -> ' || NEW.amount;
+    ELSIF TG_TABLE_NAME = 'reports' THEN
+        v_category := 'LAPORAN';
+        IF TG_OP = 'INSERT' THEN
+            v_action := 'Laporan Baru Masuk';
+            v_target_id := NEW.id::TEXT;
+            v_desc := 'Laporan baru: ' || NEW.title;
+        ELSIF TG_OP = 'UPDATE' THEN
+            v_action := 'Perubahan Status Laporan';
+            v_target_id := NEW.id::TEXT;
+            v_desc := 'Status laporan ' || NEW.title || ': ' || OLD.status || ' -> ' || NEW.status;
+        ELSIF TG_OP = 'DELETE' THEN
+            v_action := 'Penghapusan Laporan';
+            v_priority := 'HIGH';
+            v_target_id := OLD.id::TEXT;
+            v_desc := 'Menghapus laporan: ' || OLD.title;
+        END IF;
+    ELSE
+        RETURN COALESCE(NEW, OLD);
+    END IF;
+
+    INSERT INTO activity_logs (admin_id, action, target_table, target_id, category, priority, description, created_at)
+    VALUES (auth.uid(), v_action, TG_TABLE_NAME, v_target_id, v_category, v_priority, v_desc, NOW());
+
+    RETURN COALESCE(NEW, OLD);
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP TRIGGER IF EXISTS trg_families_activity ON families;
+CREATE TRIGGER trg_families_activity AFTER INSERT OR UPDATE OR DELETE ON families
+FOR EACH ROW EXECUTE FUNCTION log_important_db_activity();
+
+DROP TRIGGER IF EXISTS trg_waste_categories_activity ON waste_categories;
+CREATE TRIGGER trg_waste_categories_activity AFTER UPDATE ON waste_categories
+FOR EACH ROW EXECUTE FUNCTION log_important_db_activity();
+
+DROP TRIGGER IF EXISTS trg_reports_activity ON reports;
+CREATE TRIGGER trg_reports_activity AFTER INSERT OR UPDATE OR DELETE ON reports
+FOR EACH ROW EXECUTE FUNCTION log_important_db_activity();

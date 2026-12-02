@@ -22,10 +22,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rtconnect.data.repository.AppRepository
 import com.example.rtconnect.ui.components.AdminTopAppBar
+import com.example.rtconnect.ui.components.DynamicPeriodBarChart
 import com.example.rtconnect.ui.components.LocalAdminMenuAction
-import com.example.rtconnect.ui.components.MonthlyPaymentBarChart
+import com.example.rtconnect.ui.components.PeriodFilterControl
 import com.example.rtconnect.ui.components.StatCard
 import com.example.rtconnect.ui.theme.*
+import com.example.rtconnect.util.PeriodFilterHelper
+import com.example.rtconnect.util.StatistikFilterState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,12 +43,35 @@ fun AdminDashboardScreen(
     onNavigateToNotifikasi: () -> Unit
 ) {
     val wargaList by AppRepository.wargaList.collectAsState()
+    val tagihanList by AppRepository.tagihanList.collectAsState()
     val laporanList by AppRepository.laporanList.collectAsState()
     val notifications by AppRepository.notifications.collectAsState()
     val openDrawer = LocalAdminMenuAction.current
 
     val unreadNotifs = notifications.count { !it.isRead && it.forAdmin }
     val isLoading by AppRepository.isLoading.collectAsState()
+
+    var filterState by remember { mutableStateOf(StatistikFilterState.defaultState()) }
+    val summary = remember(filterState, tagihanList, laporanList) {
+        PeriodFilterHelper.computeFilteredStatistik(
+            filter = filterState,
+            tagihanList = tagihanList,
+            laporanList = laporanList
+        )
+    }
+
+    var ringkasanFilterState by remember { mutableStateOf(StatistikFilterState.defaultState()) }
+    val ringkasanSummary = remember(ringkasanFilterState, tagihanList, laporanList) {
+        PeriodFilterHelper.computeFilteredStatistik(
+            filter = ringkasanFilterState,
+            tagihanList = tagihanList,
+            laporanList = laporanList
+        )
+    }
+
+    // Agregat kondisi saat ini (tidak berubah mengikuti filter tanggal)
+    val totalKepalaKeluarga = wargaList.size
+    val totalAnggotaWarga = wargaList.sumOf { it.jumlahAnggota }
 
     Scaffold(
         topBar = {
@@ -123,23 +149,29 @@ fun AdminDashboardScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // 4-Stat Grid (Matching Figma Screen 1)
-            // Row 1: Kepala Keluarga & Jumlah Warga
+            // 4-Stat Grid (Kondisi saat ini — tidak terpengaruh filter periode)
+            val lunasAll = tagihanList.count { it.status == com.example.rtconnect.data.model.StatusIuran.LUNAS }
+            val totalTagihanAll = tagihanList.size
+            val pctAll = if (totalTagihanAll > 0) (lunasAll * 100) / totalTagihanAll else 0
+            val laporanProsesAll = laporanList.count { it.status == com.example.rtconnect.data.model.StatusLaporan.DIPROSES }
+            val laporanBaruAll = laporanList.count { it.status == com.example.rtconnect.data.model.StatusLaporan.BARU }
+            val laporanAktifAll = laporanProsesAll + laporanBaruAll
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 StatCard(
                     title = "Kepala keluarga",
-                    value = "53 KK",
+                    value = "$totalKepalaKeluarga KK",
                     subtitle = "Terdaftar di lingkungan RT 06",
                     modifier = Modifier.weight(1f),
                     onClick = onNavigateToWarga
                 )
                 StatCard(
                     title = "Jumlah warga",
-                    value = "186 orang",
-                    subtitle = "94 laki-laki • 92 perempuan",
+                    value = "$totalAnggotaWarga orang",
+                    subtitle = "Total anggota keluarga terdaftar",
                     modifier = Modifier.weight(1f),
                     onClick = onNavigateToWarga
                 )
@@ -147,16 +179,15 @@ fun AdminDashboardScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Row 2: Iuran Bulan Ini & Laporan Aktif
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 StatCard(
                     title = "Iuran bulan ini",
-                    value = "45 / 53",
-                    subtitle = "85% keluarga sudah membayar",
-                    badgeText = "85%",
+                    value = "$lunasAll / $totalTagihanAll",
+                    subtitle = "$pctAll% keluarga sudah membayar",
+                    badgeText = "$pctAll%",
                     badgeColor = RTMint,
                     badgeTextColor = RTTeal,
                     modifier = Modifier.weight(1f),
@@ -164,9 +195,9 @@ fun AdminDashboardScreen(
                 )
                 StatCard(
                     title = "Laporan aktif",
-                    value = "3 laporan",
-                    subtitle = "3 diproses • 2 menunggu",
-                    badgeText = "3 AKTIF",
+                    value = "$laporanAktifAll laporan",
+                    subtitle = "$laporanProsesAll diproses • $laporanBaruAll menunggu",
+                    badgeText = "$laporanAktifAll AKTIF",
                     badgeColor = RTWarning,
                     badgeTextColor = RTAmber,
                     modifier = Modifier.weight(1f),
@@ -176,26 +207,47 @@ fun AdminDashboardScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Pembayaran Iuran Sampah Bar Chart
-            MonthlyPaymentBarChart(
-                months = listOf("Jun", "Jul", "Agu", "Sep", "Okt", "Nov"),
-                values = listOf(0.70f, 0.78f, 0.85f, 0.90f, 0.88f, 0.85f),
-                modifier = Modifier.fillMaxWidth()
+            // Grafik Dinamis + Filter Periode di dalam satu Card
+            DynamicPeriodBarChart(
+                title = summary.chartTitle,
+                subtitle = summary.chartSubtitle,
+                badgeText = summary.chartBadge,
+                points = summary.chartPoints,
+                isLoading = isLoading,
+                modifier = Modifier.fillMaxWidth(),
+                headerContent = {
+                    PeriodFilterControl(
+                        filterState = filterState,
+                        onFilterChange = { filterState = it },
+                        embedded = true
+                    )
+                }
             )
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Ringkasan November Card
+            // Ringkasan Periode Card (dengan filter periode di dalam card)
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .border(1.dp, RTBorder, RoundedCornerShape(16.dp)),
-                colors = CardDefaults.cardColors(containerColor = RTWhite)
+                colors = CardDefaults.cardColors(containerColor = RTWhite),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
+                    PeriodFilterControl(
+                        filterState = ringkasanFilterState,
+                        onFilterChange = { ringkasanFilterState = it },
+                        embedded = true
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    HorizontalDivider(color = RTBorder.copy(alpha = 0.7f))
+                    Spacer(modifier = Modifier.height(14.dp))
+
                     Text(
-                        text = "Ringkasan November",
+                        text = "Ringkasan ${ringkasanSummary.periodLabel}",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
                             color = RTNavy,
@@ -209,7 +261,7 @@ fun AdminDashboardScreen(
                         style = MaterialTheme.typography.bodySmall.copy(color = RTMuted, fontSize = 12.sp)
                     )
                     Text(
-                        text = "Rp1.075.000",
+                        text = PeriodFilterHelper.formatRupiah(ringkasanSummary.totalPemasukan),
                         style = MaterialTheme.typography.headlineMedium.copy(
                             fontWeight = FontWeight.Bold,
                             color = RTNavy,
@@ -223,12 +275,12 @@ fun AdminDashboardScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(RTTeal))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = "45 lunas", style = MaterialTheme.typography.bodySmall.copy(color = RTText, fontWeight = FontWeight.Medium, fontSize = 12.sp))
+                            Text(text = "${ringkasanSummary.jumlahLunas} lunas", style = MaterialTheme.typography.bodySmall.copy(color = RTText, fontWeight = FontWeight.Medium, fontSize = 12.sp))
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(RTRed))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = "8 belum bayar", style = MaterialTheme.typography.bodySmall.copy(color = RTText, fontWeight = FontWeight.Medium, fontSize = 12.sp))
+                            Text(text = "${ringkasanSummary.jumlahBelumBayar} belum bayar", style = MaterialTheme.typography.bodySmall.copy(color = RTText, fontWeight = FontWeight.Medium, fontSize = 12.sp))
                         }
                     }
 
