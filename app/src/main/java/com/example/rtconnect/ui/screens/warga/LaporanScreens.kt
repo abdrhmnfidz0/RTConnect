@@ -487,7 +487,12 @@ fun StatusLaporanScreen(
     onLaporBaruClick: () -> Unit,
     onDetailClick: (String) -> Unit
 ) {
-    val laporanList by AppRepository.laporanList.collectAsState()
+    val currentUser by AppRepository.currentUser.collectAsState()
+    val allLaporanList by AppRepository.laporanList.collectAsState()
+    val laporanList = allLaporanList.filter { item ->
+        item.pelapor.equals(currentUser.fullName, ignoreCase = true) ||
+        (currentUser.phoneNumber.isNotBlank() && item.pelaporPhone.replace(" ", "") == currentUser.phoneNumber.replace(" ", ""))
+    }
 
     // Ambil data terbaru dari Supabase setiap kali membuka halaman status laporan
     LaunchedEffect(Unit) {
@@ -555,6 +560,46 @@ fun StatusLaporanScreen(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp
                                 )
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (laporanList.isEmpty()) {
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .border(1.dp, RTBorder, RoundedCornerShape(16.dp)),
+                        colors = CardDefaults.cardColors(containerColor = RTWhite)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Campaign,
+                                contentDescription = null,
+                                tint = RTMuted,
+                                modifier = Modifier.size(40.dp)
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = "Belum Ada Laporan",
+                                fontWeight = FontWeight.Bold,
+                                color = RTNavy,
+                                fontSize = 15.sp
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Laporan aduan yang Anda kirimkan akan tampil di sini beserta status tindak lanjutnya.",
+                                color = RTMuted,
+                                fontSize = 12.sp,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
                             )
                         }
                     }

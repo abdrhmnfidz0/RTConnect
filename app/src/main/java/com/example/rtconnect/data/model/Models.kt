@@ -15,7 +15,8 @@ data class UserProfile(
     val phoneNumber: String,
     val role: UserRole = UserRole.WARGA,
     val avatarUrl: String? = null,
-    val address: String = "RT 06 / RW 04"
+    val address: String = "RT 06 / RW 01",
+    val familyId: String? = null
 )
 
 // Akun Autentikasi Pengguna (Admin & Warga)
@@ -27,7 +28,7 @@ data class UserAccount(
     val fullName: String,
     val role: UserRole = UserRole.WARGA,
     val familyId: String? = null,
-    val blokRumah: String = "RT 06 / RW 04"
+    val blokRumah: String = "RT 06 / RW 01"
 )
 
 // Data Warga / Keluarga

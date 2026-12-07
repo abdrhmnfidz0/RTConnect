@@ -60,11 +60,28 @@ fun BayarIuranScreen(
     val currentUser by AppRepository.currentUser.collectAsState()
     val wargaList by AppRepository.wargaList.collectAsState()
     val currentWarga = wargaList.find {
-        it.noHp.replace(" ", "") == currentUser.phoneNumber.replace(" ", "") ||
-                it.namaLengkap.equals(currentUser.fullName, ignoreCase = true)
+        (currentUser.familyId != null && it.id == currentUser.familyId) ||
+        (currentUser.phoneNumber.isNotBlank() && it.noHp.replace(" ", "") == currentUser.phoneNumber.replace(" ", "")) ||
+        it.namaLengkap.equals(currentUser.fullName, ignoreCase = true)
     }
     val tagihanList by AppRepository.tagihanList.collectAsState()
-    val rawTagihan = tagihanList.find { it.status == StatusIuran.BELUM_DIBAYAR } ?: MockData.currentTagihan
+    val myTagihanList = tagihanList.filter { t ->
+        (currentWarga != null && t.wargaId == currentWarga.id) ||
+        (currentUser.familyId != null && t.wargaId == currentUser.familyId) ||
+        t.namaWarga.equals(currentUser.fullName, ignoreCase = true)
+    }
+    val rawTagihan = myTagihanList.find { it.status == StatusIuran.BELUM_DIBAYAR }
+        ?: myTagihanList.firstOrNull()
+        ?: TagihanIuran(
+            wargaId = currentWarga?.id ?: currentUser.familyId ?: currentUser.id,
+            namaWarga = currentWarga?.namaKepalaKeluarga ?: currentUser.fullName,
+            blokRumah = currentWarga?.blokRumah ?: currentUser.address.substringBefore(", RT").ifBlank { "RT 06 / RW 01" },
+            kategoriNama = currentWarga?.kategoriIuranNama ?: "Reguler",
+            judul = "Iuran Sampah Bulan Ini",
+            nominal = currentWarga?.customTarifNominal ?: 25000L,
+            batasWaktu = "Akhir Bulan",
+            status = StatusIuran.BELUM_DIBAYAR
+        )
     val tagihan = if (currentWarga?.customTarifNominal != null) rawTagihan.copy(nominal = currentWarga.customTarifNominal) else rawTagihan
 
     var selectedMethod by remember { mutableStateOf("qris") }
@@ -882,8 +899,21 @@ fun PembayaranBerhasilScreen(
 fun RiwayatIuranScreen(
     onBackClick: () -> Unit = {}
 ) {
+    val currentUser by AppRepository.currentUser.collectAsState()
+    val wargaList by AppRepository.wargaList.collectAsState()
+    val currentWarga = wargaList.find {
+        (currentUser.familyId != null && it.id == currentUser.familyId) ||
+        (currentUser.phoneNumber.isNotBlank() && it.noHp.replace(" ", "") == currentUser.phoneNumber.replace(" ", "")) ||
+        it.namaLengkap.equals(currentUser.fullName, ignoreCase = true)
+    }
     val tagihanList by AppRepository.tagihanList.collectAsState()
-    val riwayat = tagihanList.filter { it.status == StatusIuran.LUNAS }
+    val riwayat = tagihanList.filter { item ->
+        item.status == StatusIuran.LUNAS && (
+            (currentWarga != null && item.wargaId == currentWarga.id) ||
+            (currentUser.familyId != null && item.wargaId == currentUser.familyId) ||
+            item.namaWarga.equals(currentUser.fullName, ignoreCase = true)
+        )
+    }
     var selectedKuitansi by remember { mutableStateOf<TagihanIuran?>(null) }
 
     if (selectedKuitansi != null) {
@@ -921,6 +951,46 @@ fun RiwayatIuranScreen(
                         fontSize = 16.sp
                     )
                 )
+            }
+
+            if (riwayat.isEmpty()) {
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .border(1.dp, RTBorder, RoundedCornerShape(16.dp)),
+                        colors = CardDefaults.cardColors(containerColor = RTWhite)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ReceiptLong,
+                                contentDescription = null,
+                                tint = RTMuted,
+                                modifier = Modifier.size(40.dp)
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = "Belum Ada Riwayat Pembayaran",
+                                fontWeight = FontWeight.Bold,
+                                color = RTNavy,
+                                fontSize = 15.sp
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Transaksi pembayaran iuran keluarga Anda yang sudah lunas akan muncul di sini.",
+                                color = RTMuted,
+                                fontSize = 12.sp,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
+                    }
+                }
             }
 
             items(riwayat) { item ->
@@ -1051,7 +1121,7 @@ fun KuitansiPembayaranDialog(
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, color = RTMuted, letterSpacing = 1.sp)
                 )
                 Text(
-                    text = "RT 06 / RW 04 KELURAHAN",
+                    text = "RT 06 / RW 01 KELURAHAN",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = RTNavy, fontSize = 16.sp)
                 )
 
@@ -1115,7 +1185,7 @@ fun KuitansiPembayaranDialog(
                             Metode: ${tagihan.metodeBayar ?: "Transfer / QRIS"}
                             Tanggal: ${tagihan.tanggalBayar ?: "Hari ini"}
                             ------------------------------------
-                            _Diterbitkan secara digital oleh Sistem RT CONNECT RT 06 / RW 04._
+                            _Diterbitkan secara digital oleh Sistem RT CONNECT RT 06 / RW 01._
                         """.trimIndent()
                         WhatsAppHelper.shareTextReceipt(context, "Kuitansi Iuran RT 06", receiptText)
                     },

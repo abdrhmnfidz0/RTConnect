@@ -49,7 +49,7 @@ fun AdminProfileScreen(
         topBar = {
             AdminTopAppBar(
                 title = "Profil Pengurus",
-                subtitle = "Ketua RT 06 / RW 04",
+                subtitle = "Ketua RT 06 / RW 01",
                 showBack = false
             )
         },
@@ -122,7 +122,7 @@ fun AdminProfileScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    ProfileItemRow("Jabatan", "Ketua RT 06 / RW 04")
+                    ProfileItemRow("Jabatan", "Ketua RT 06 / RW 01")
                     ProfileItemRow("Nama Lengkap", currentUser.fullName)
                     ProfileItemRow("Nomor WhatsApp", currentUser.phoneNumber)
                     ProfileItemRow("Email Resmi", currentUser.email)

@@ -84,7 +84,7 @@ object AppRepository {
             fullName = "H. Supriyadi (Ketua RT 06)",
             phoneNumber = "081234567890",
             role = UserRole.ADMIN,
-            address = "Jl. Merpati Blok A No. 01, RT 06 / RW 04"
+            address = "Jl. Merpati Blok A No. 01, RT 06 / RW 01"
         )
     )
     val currentUser: StateFlow<UserProfile> = _currentUser.asStateFlow()
@@ -98,7 +98,7 @@ object AppRepository {
                 fullName = adminAcc?.fullName ?: "H. Supriyadi (Ketua RT 06)",
                 phoneNumber = adminAcc?.phoneNumber ?: "081234567890",
                 role = UserRole.ADMIN,
-                address = "Jl. Merpati Blok A No. 01, RT 06 / RW 04"
+                address = "Jl. Merpati Blok A No. 01, RT 06 / RW 01"
             )
         } else {
             val wargaAcc = _accounts.value.find { it.role == UserRole.WARGA }
@@ -108,7 +108,8 @@ object AppRepository {
                 fullName = wargaAcc?.fullName ?: "Budi Santoso",
                 phoneNumber = wargaAcc?.phoneNumber ?: "081234567891",
                 role = UserRole.WARGA,
-                address = "Jl. Merpati Blok B No. 12, RT 06 / RW 04"
+                address = "Jl. Merpati Blok B No. 12, RT 06 / RW 01",
+                familyId = wargaAcc?.familyId ?: "w1"
             )
         }
     }
@@ -135,7 +136,8 @@ object AppRepository {
                     fullName = match.fullName,
                     phoneNumber = match.phoneNumber,
                     role = match.role,
-                    address = "${match.blokRumah}, RT 06 / RW 04"
+                    address = "${match.blokRumah}, RT 06 / RW 01",
+                    familyId = match.familyId
                 )
                 _currentUser.value = profile
 
@@ -165,7 +167,8 @@ object AppRepository {
                     fullName = wargaMatch.namaKepalaKeluarga,
                     phoneNumber = wargaMatch.noHp,
                     role = UserRole.WARGA,
-                    address = "${wargaMatch.blokRumah}, RT 06 / RW 04"
+                    address = "${wargaMatch.blokRumah}, RT 06 / RW 01",
+                    familyId = wargaMatch.id
                 )
                 _currentUser.value = profile
                 return Result.success(profile)
@@ -174,13 +177,7 @@ object AppRepository {
             }
         }
 
-        if (cleanId.contains("admin") || cleanId.contains("rt")) {
-            switchUserRole(UserRole.ADMIN)
-            return Result.success(_currentUser.value)
-        } else {
-            switchUserRole(UserRole.WARGA)
-            return Result.success(_currentUser.value)
-        }
+        return Result.failure(Exception("Akun tidak ditemukan. Pastikan email atau nomor ponsel sudah terdaftar di RT 06."))
     }
 
     // Login ke Supabase Auth — simpan JWT untuk request selanjutnya

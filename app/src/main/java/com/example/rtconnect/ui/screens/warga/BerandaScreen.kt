@@ -28,6 +28,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rtconnect.data.model.StatusIuran
+import com.example.rtconnect.data.model.TagihanIuran
+import com.example.rtconnect.data.model.Warga
 import com.example.rtconnect.data.repository.AppRepository
 import com.example.rtconnect.data.repository.MockData
 import com.example.rtconnect.ui.components.RTButton
@@ -61,14 +63,38 @@ fun BerandaScreen(
     val currentUser by AppRepository.currentUser.collectAsState()
     val wargaList by AppRepository.wargaList.collectAsState()
     val currentWarga = wargaList.find {
-        it.noHp.replace(" ", "") == currentUser.phoneNumber.replace(" ", "") ||
-                it.namaLengkap.equals(currentUser.fullName, ignoreCase = true)
+        (currentUser.familyId != null && it.id == currentUser.familyId) ||
+        (currentUser.phoneNumber.isNotBlank() && it.noHp.replace(" ", "") == currentUser.phoneNumber.replace(" ", "")) ||
+        it.namaLengkap.equals(currentUser.fullName, ignoreCase = true)
     }
+    val user = currentWarga ?: Warga(
+        id = currentUser.familyId ?: currentUser.id,
+        noKk = "-",
+        namaKepalaKeluarga = currentUser.fullName,
+        blokRumah = currentUser.address.substringBefore(", RT").ifBlank { "RT 06 / RW 01" },
+        noHp = currentUser.phoneNumber,
+        jumlahAnggota = 1
+    )
     val tagihanList by AppRepository.tagihanList.collectAsState()
-    val rawTagihan = tagihanList.find { it.status == StatusIuran.BELUM_DIBAYAR } ?: tagihanList.firstOrNull() ?: MockData.currentTagihan
+    val myTagihanList = tagihanList.filter { t ->
+        (currentWarga != null && t.wargaId == currentWarga.id) ||
+        (currentUser.familyId != null && t.wargaId == currentUser.familyId) ||
+        t.namaWarga.equals(currentUser.fullName, ignoreCase = true)
+    }
+    val rawTagihan = myTagihanList.find { it.status == StatusIuran.BELUM_DIBAYAR }
+        ?: myTagihanList.firstOrNull()
+        ?: TagihanIuran(
+            wargaId = user.id,
+            namaWarga = user.namaKepalaKeluarga,
+            blokRumah = user.blokRumah,
+            kategoriNama = user.kategoriIuranNama,
+            judul = "Iuran Sampah Bulan Ini",
+            nominal = user.customTarifNominal ?: 25000L,
+            batasWaktu = "Akhir Bulan",
+            status = StatusIuran.BELUM_DIBAYAR
+        )
     val tagihan = if (currentWarga?.customTarifNominal != null) rawTagihan.copy(nominal = currentWarga.customTarifNominal) else rawTagihan
     val pengumumanList by AppRepository.pengumumanList.collectAsState()
-    val user = currentWarga ?: MockData.currentUser
     val context = LocalContext.current
     val isLoading by AppRepository.isLoading.collectAsState()
     var showKuitansiDialog by remember { mutableStateOf(false) }

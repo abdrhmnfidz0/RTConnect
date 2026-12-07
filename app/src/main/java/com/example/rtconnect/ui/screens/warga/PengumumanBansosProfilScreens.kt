@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.rtconnect.data.model.Warga
 import com.example.rtconnect.data.repository.AppRepository
 import com.example.rtconnect.data.repository.MockData
 import com.example.rtconnect.ui.components.EmptyStateView
@@ -402,7 +403,20 @@ fun ProfilKeluargaScreen(
     onLogout: () -> Unit
 ) {
     val currentUser by AppRepository.currentUser.collectAsState()
-    val user = MockData.currentUser
+    val wargaList by AppRepository.wargaList.collectAsState()
+    val currentWarga = wargaList.find {
+        (currentUser.familyId != null && it.id == currentUser.familyId) ||
+        (currentUser.phoneNumber.isNotBlank() && it.noHp.replace(" ", "") == currentUser.phoneNumber.replace(" ", "")) ||
+        it.namaLengkap.equals(currentUser.fullName, ignoreCase = true)
+    }
+    val user = currentWarga ?: Warga(
+        id = currentUser.familyId ?: currentUser.id,
+        noKk = "-",
+        namaKepalaKeluarga = currentUser.fullName,
+        blokRumah = currentUser.address.substringBefore(", RT").ifBlank { "RT 06 / RW 01" },
+        noHp = currentUser.phoneNumber,
+        jumlahAnggota = 1
+    )
     var showChangePasswordDialog by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -447,7 +461,7 @@ fun ProfilKeluargaScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = user.namaKepalaKeluarga.split(" ").map { it.take(1) }.joinToString(""),
+                            text = user.namaKepalaKeluarga.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }.ifEmpty { "W" },
                             style = MaterialTheme.typography.titleLarge.copy(color = RTWhite, fontWeight = FontWeight.Bold)
                         )
                     }
@@ -480,7 +494,7 @@ fun ProfilKeluargaScreen(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     ProfileItemRow("Nomor Kartu Keluarga", user.noKk)
-                    ProfileItemRow("Alamat / Blok", "${user.blokRumah}, RT 06 / RW 04")
+                    ProfileItemRow("Alamat / Blok", "${user.blokRumah}, RT 06 / RW 01")
                     ProfileItemRow("Nomor Ponsel", user.noHp)
                     ProfileItemRow("Jumlah Anggota", "${user.jumlahAnggota} Jiwa")
                     ProfileItemRow("Status Iuran", "Aktif (Iuran Bulanan)")
