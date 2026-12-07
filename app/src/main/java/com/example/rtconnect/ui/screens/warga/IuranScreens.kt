@@ -71,6 +71,7 @@ fun BayarIuranScreen(
     var fotoBuktiUri by remember { mutableStateOf<Uri?>(null) }
     var cameraImageUri by remember { mutableStateOf<Uri?>(null) }
     var showPhotoDialog by remember { mutableStateOf(false) }
+    var showPrePaymentAlert by remember { mutableStateOf(false) }
     var showQrisSandboxDialog by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     var isLoadingDuitku by remember { mutableStateOf(false) }
@@ -162,6 +163,142 @@ fun BayarIuranScreen(
                     Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, tint = RTMuted)
                     Spacer(Modifier.width(6.dp))
                     Text("Galeri", color = RTMuted)
+                }
+            },
+            containerColor = RTWhite,
+            shape = RoundedCornerShape(16.dp)
+        )
+    }
+
+    // Alert Konfirmasi & Panduan Aksi Selanjutnya Sebelum Pembayaran
+    if (showPrePaymentAlert) {
+        AlertDialog(
+            onDismissRequest = { showPrePaymentAlert = false },
+            icon = {
+                Icon(
+                    imageVector = if (selectedMethod == "qris") Icons.Outlined.QrCode2 else Icons.Outlined.Info,
+                    contentDescription = null,
+                    tint = RTTeal,
+                    modifier = Modifier.size(32.dp)
+                )
+            },
+            title = {
+                Text(
+                    text = if (selectedMethod == "qris") "Konfirmasi & Buka QRIS" else "Konfirmasi Kirim Bukti",
+                    fontWeight = FontWeight.Bold,
+                    color = RTNavy,
+                    fontSize = 18.sp
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        color = RTCanvas,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = tagihan.judul,
+                                color = RTNavy,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Total Bayar: Rp${String.format("%,d", tagihan.nominal).replace(',', '.')}",
+                                color = RTTeal,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                        }
+                    }
+
+                    Surface(
+                        color = RTTeal.copy(alpha = 0.08f),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = "Aksi Selanjutnya:",
+                                color = RTNavy,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            if (selectedMethod == "qris") {
+                                Text(
+                                    text = "1. Sistem akan membuat kode QRIS resmi.\n" +
+                                           "2. Pindai (scan) QRIS menggunakan aplikasi E-Wallet atau M-Banking Anda.\n" +
+                                           "3. Selesaikan transaksi, lalu lakukan konfirmasi pembayaran.",
+                                    color = RTText,
+                                    fontSize = 12.sp,
+                                    lineHeight = 18.sp
+                                )
+                            } else {
+                                Text(
+                                    text = "1. Bukti foto pembayaran tunai akan dikirim ke Pengurus RT 06.\n" +
+                                           "2. Status tagihan Anda akan langsung diperbarui dan tercatat di sistem.",
+                                    color = RTText,
+                                    fontSize = 12.sp,
+                                    lineHeight = 18.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showPrePaymentAlert = false
+                        if (selectedMethod == "qris") {
+                            coroutineScope.launch {
+                                isLoadingDuitku = true
+                                val orderId = "RT06-${System.currentTimeMillis()}"
+                                val result = DuitkuPaymentService.createQrisTransaction(
+                                    orderId = orderId,
+                                    amount = tagihan.nominal,
+                                    customerName = currentUser.fullName.ifEmpty { "Warga RT 06" },
+                                    customerPhone = currentUser.phoneNumber.ifEmpty { "081234567891" },
+                                    customerEmail = currentUser.email.ifEmpty { "warga@rtconnect.id" },
+                                    productDetails = tagihan.judul,
+                                    paymentMethod = "SP"
+                                )
+                                isLoadingDuitku = false
+                                val response = result.getOrNull()
+                                if (response != null && !response.qrString.isNullOrEmpty()) {
+                                    duitkuResponse = response
+                                    showQrisSandboxDialog = true
+                                } else {
+                                    val errorMsg = result.exceptionOrNull()?.message ?: "Gagal mendapatkan QRIS dari Duitku"
+                                    android.widget.Toast.makeText(context, errorMsg, android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        } else {
+                            AppRepository.updateStatusTagihan(tagihan.id, StatusIuran.LUNAS)
+                            NotificationHelper.showPaymentNotification(
+                                context,
+                                title = "Bukti Pembayaran Diterima!",
+                                message = "Bukti pembayaran tunai untuk ${tagihan.judul} telah dikirim ke Pengurus RT dan status tagihan diperbarui."
+                            )
+                            onPaymentSuccess()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = RTTeal),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(
+                        text = if (selectedMethod == "qris") "Lanjutkan & Buka QRIS" else "Ya, Kirim Bukti",
+                        color = RTWhite,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPrePaymentAlert = false }) {
+                    Text("Batal", color = RTMuted, fontWeight = FontWeight.SemiBold)
                 }
             },
             containerColor = RTWhite,
@@ -597,39 +734,7 @@ fun BayarIuranScreen(
                 },
                 enabled = isBayarEnabled,
                 onClick = {
-                    if (selectedMethod == "qris") {
-                        coroutineScope.launch {
-                            isLoadingDuitku = true
-                            val orderId = "RT06-${System.currentTimeMillis()}"
-                            val result = DuitkuPaymentService.createQrisTransaction(
-                                orderId = orderId,
-                                amount = tagihan.nominal,
-                                customerName = currentUser.fullName.ifEmpty { "Warga RT 06" },
-                                customerPhone = currentUser.phoneNumber.ifEmpty { "081234567891" },
-                                customerEmail = currentUser.email.ifEmpty { "warga@rtconnect.id" },
-                                productDetails = tagihan.judul,
-                                paymentMethod = "SP"
-                            )
-                            isLoadingDuitku = false
-                            val response = result.getOrNull()
-                            if (response != null && !response.qrString.isNullOrEmpty()) {
-                                duitkuResponse = response
-                                showQrisSandboxDialog = true
-                            } else {
-                                val errorMsg = result.exceptionOrNull()?.message ?: "Gagal mendapatkan QRIS dari Duitku"
-                                android.widget.Toast.makeText(context, errorMsg, android.widget.Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    } else {
-                        // Bayar langsung ke RT dengan foto bukti -> status LUNAS terverifikasi
-                        AppRepository.updateStatusTagihan(tagihan.id, StatusIuran.LUNAS)
-                        NotificationHelper.showPaymentNotification(
-                            context,
-                            title = "Bukti Pembayaran Diterima!",
-                            message = "Bukti pembayaran tunai untuk ${tagihan.judul} telah dikirim ke Pengurus RT dan status tagihan diperbarui."
-                        )
-                        onPaymentSuccess()
-                    }
+                    showPrePaymentAlert = true
                 }
             )
 
